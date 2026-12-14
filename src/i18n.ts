@@ -774,12 +774,12 @@ export function tagLabel(lang: Lang, value: string): string {
 
 export const LOCALE: Record<Lang, string> = { ko: "ko-KR", ja: "ja-JP", en: "en-US" };
 
-// 본문 글꼴은 IBM Plex Sans (한글 KR · 일본어 JP, 필요한 글자 조각만 내려받는다). 라벨·숫자의 고정폭 글꼴은 theme.ts의 MONO_STACK.
+// 본문 글꼴은 IBM Plex Sans (라틴 글자는 기본판, 한글 KR · 일본어 JP. 필요한 글자 조각만 내려받는다). 라벨·숫자의 고정폭 글꼴은 theme.ts의 MONO_STACK.
 // 한국어 화면에도 일본어 원문이 괄호로 섞이므로 서로를 대체 글꼴로 둔다.
 export const FONT_STACK: Record<Lang, string> = {
-  en: `"IBM Plex Sans KR", "Segoe UI", -apple-system, system-ui, sans-serif`,
-  ko: `"IBM Plex Sans KR", "IBM Plex Sans JP", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif`,
-  ja: `"IBM Plex Sans JP", "IBM Plex Sans KR", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif`,
+  en: `"IBM Plex Sans", "IBM Plex Sans KR", "IBM Plex Sans JP", "Segoe UI", -apple-system, system-ui, sans-serif`,
+  ko: `"IBM Plex Sans", "IBM Plex Sans KR", "IBM Plex Sans JP", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif`,
+  ja: `"IBM Plex Sans", "IBM Plex Sans JP", "IBM Plex Sans KR", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif`,
 };
 
 export function detectLang(): Lang {

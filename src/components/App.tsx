@@ -17,6 +17,13 @@ import {
 } from "@fluentui/react-components";
 import { CheckmarkCircleFilled } from "@fluentui/react-icons";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+// 라틴 글자(영문·로마자 장음 기호 ō 등)는 IBM Plex Sans, 한글·일본어는 KR·JP가 맡는다
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-sans/latin-700.css";
+import "@fontsource/ibm-plex-sans/latin-ext-400.css";
+import "@fontsource/ibm-plex-sans/latin-ext-600.css";
+import "@fontsource/ibm-plex-sans/latin-ext-700.css";
 import "@fontsource/ibm-plex-sans-kr/400.css";
 import "@fontsource/ibm-plex-sans-kr/600.css";
 import "@fontsource/ibm-plex-sans-kr/700.css";
@@ -25,6 +32,8 @@ import "@fontsource/ibm-plex-sans-jp/600.css";
 import "@fontsource/ibm-plex-sans-jp/700.css";
 import "@fontsource/jetbrains-mono/latin-400.css";
 import "@fontsource/jetbrains-mono/latin-700.css";
+import "@fontsource/jetbrains-mono/latin-ext-400.css";
+import "@fontsource/jetbrains-mono/latin-ext-700.css";
 import type { Region } from "../../shared/taxonomy";
 import { joinTopics, topicFile, type TopicCore, type TopicPart, type TopicTexts } from "../../shared/topic-files";
 import type { ArticleRef, Briefing, CveEntry, Meta, VulnData } from "../../shared/types";
@@ -218,7 +227,7 @@ export default function App() {
   const initial = useMemo(readUrl, []);
 
   const [lang, setLangState] = useState<Lang>(() => initial.lang ?? detectLang());
-  const theme = useMemo(() => makeTheme(FONT_STACK[lang]), [lang]);
+  const theme = useMemo(() => makeTheme(FONT_STACK[lang], lang === "ja" ? "JP" : "KR"), [lang]);
   const [view, setViewState] = useState<View>(initial.view);
   const [newsQuery, setNewsQuery] = useState(isVulnView(initial.view) ? "" : initial.q);
   const [vulnQuery, setVulnQuery] = useState(isVulnView(initial.view) ? initial.q : "");
