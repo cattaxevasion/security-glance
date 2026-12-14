@@ -774,12 +774,12 @@ export function tagLabel(lang: Lang, value: string): string {
 
 export const LOCALE: Record<Lang, string> = { ko: "ko-KR", ja: "ja-JP", en: "en-US" };
 
-// 한글·일본어는 Pretendard(가변 글꼴, 필요한 글자만 내려받는 분할 버전)로 읽기 좋게 맞춘다.
-// 영어도 Pretendard: 한국어·일본어 화면의 영문, 링크 미리보기 이미지와 같은 글꼴로 보이게
+// 본문 글꼴은 IBM Plex Sans (한글 KR · 일본어 JP, 필요한 글자 조각만 내려받는다). 라벨·숫자의 고정폭 글꼴은 theme.ts의 MONO_STACK.
+// 한국어 화면에도 일본어 원문이 괄호로 섞이므로 서로를 대체 글꼴로 둔다.
 export const FONT_STACK: Record<Lang, string> = {
-  en: `"Pretendard Variable", "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif`,
-  ko: `"Pretendard Variable", "Pretendard JP Variable", "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif`,
-  ja: `"Pretendard JP Variable", "Pretendard Variable", "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif`,
+  en: `"IBM Plex Sans KR", "Segoe UI", -apple-system, system-ui, sans-serif`,
+  ko: `"IBM Plex Sans KR", "IBM Plex Sans JP", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif`,
+  ja: `"IBM Plex Sans JP", "IBM Plex Sans KR", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif`,
 };
 
 export function detectLang(): Lang {

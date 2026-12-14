@@ -21,6 +21,8 @@ export function breakingTopics(topics: Topic[], now = Date.now()): Topic[] {
 }
 
 
+import { ALERT } from "./theme";
+
 const useStyles = makeStyles({
   bar: {
     display: "flex",
@@ -31,11 +33,12 @@ const useStyles = makeStyles({
     border: "none",
     font: "inherit",
     textAlign: "left",
-    color: "#fff",
+    color: tokens.colorNeutralForeground1,
+    fontFamily: tokens.fontFamilyMonospace,
     cursor: "pointer",
     position: "relative",
     zIndex: 1,
-    ":focus-visible": { outline: "2px solid #fff", outlineOffset: "-3px" },
+    ":focus-visible": { outline: `2px solid ${ALERT}`, outlineOffset: "-3px" },
   },
   // 휴대폰: 헤더 아래 화면 폭 전체, 헤드라인 두 줄까지
   strip: {
@@ -44,8 +47,9 @@ const useStyles = makeStyles({
     margin: "0 -16px",
     width: "calc(100% + 32px)",
     padding: "9px 16px",
-    backgroundColor: "#111318",
-    ":hover": { backgroundColor: "#1a1d24" },
+    backgroundColor: "#120808",
+    borderBottom: "1px solid #4A1A1A",
+    ":hover": { backgroundColor: "#1A0B0B" },
   },
   // 데스크톱: 배너 위쪽을 어둡게 잘라 붙인다 (배너 안쪽 여백만큼 바깥으로)
   banner: {
@@ -53,9 +57,9 @@ const useStyles = makeStyles({
     margin: "-28px -32px 22px",
     width: "calc(100% + 64px)",
     padding: "0 32px",
-    backgroundColor: "rgba(6, 10, 24, 0.42)",
-    borderBottom: "1px solid rgba(255, 255, 255, 0.10)",
-    ":hover": { backgroundColor: "rgba(6, 10, 24, 0.55)" },
+    backgroundColor: "#120808",
+    borderBottom: "1px solid #4A1A1A",
+    ":hover": { backgroundColor: "#1A0B0B" },
     "@media (max-width: 640px)": { margin: "-20px -18px 16px", width: "calc(100% + 36px)", padding: "0 18px" },
   },
   label: {
@@ -67,16 +71,15 @@ const useStyles = makeStyles({
     lineHeight: "20px",
     fontWeight: tokens.fontWeightBold,
     letterSpacing: "0.03em",
-    color: "#ff7a7a",
+    color: ALERT,
   },
   dot: {
     width: "7px",
     height: "7px",
     borderRadius: "50%",
-    backgroundColor: "#ff3b30",
-    boxShadow: "0 0 0 3px rgba(255, 59, 48, 0.3)",
+    backgroundColor: ALERT,
   },
-  sep: { flexShrink: 0, width: "1px", height: "14px", backgroundColor: "rgba(255, 255, 255, 0.22)" },
+  sep: { flexShrink: 0, width: "1px", height: "14px", backgroundColor: "#4A1A1A" },
   headline: {
     flex: 1,
     minWidth: 0,
@@ -99,7 +102,7 @@ const useStyles = makeStyles({
     gap: "10px",
     fontSize: tokens.fontSizeBase200,
     lineHeight: "20px",
-    color: "rgba(255, 255, 255, 0.62)",
+    color: "#D1A3A3",
     fontVariantNumeric: "tabular-nums",
   },
   metaStack: { flexDirection: "column", alignItems: "flex-end", gap: 0, lineHeight: "18px" },

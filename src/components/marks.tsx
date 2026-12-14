@@ -19,6 +19,7 @@ import {
 import type { Nature, Region } from "../../shared/taxonomy";
 import { STRINGS, tagLabel, type Lang } from "../i18n";
 import { pct } from "./format";
+import { ACCENT, ALERT, WARN } from "./theme";
 
 export const NATURE_COLOR: Record<Nature, string> = {
   사건: tokens.colorPaletteRedBackground3,
@@ -86,21 +87,31 @@ const useStyles = makeStyles({
   bar: { width: "6px", height: "10px", borderRadius: "1px", backgroundColor: tokens.colorNeutralStroke2 },
 });
 
-// 성격별 그라데이션: 모바일 스토리 카드와 데스크톱 브리핑 머리띠가 같은 색을 쓴다.
-// 흰 글자가 충분히 읽히는 짙은 색 세 단계 (시작 · 중간 · 끝)
+// 성격별 머리띠 바탕: 모바일 스토리 카드와 상세 패널 머리띠가 같은 색을 쓴다.
+// 검은 바탕에 성격 색을 옅게 섞은 세 단계 (시작 · 중간 · 끝). 흰 글자가 그대로 읽힌다.
 const NATURE_STOPS: Record<Nature, [string, string, string]> = {
-  사건: ["#6e0811", "#a4262c", "#6b1f6f"],
-  "취약점 공지": ["#7a2d00", "#b4400b", "#8a1f2a"],
-  "체포·수사": ["#4b1048", "#8b2a85", "#3d2a8a"],
-  "정책·법규": ["#0c2f5e", "#1b5aa6", "#2f3e8f"],
-  "연구·리포트": ["#00413f", "#0b6a66", "#0f4c7a"],
-  "업계 동향": ["#303030", "#424242", "#4a4a4a"],
+  사건: ["#0A0A0A", "#2A0C0E", "#3D1013"],
+  "취약점 공지": ["#0A0A0A", "#2A1A06", "#3D2607"],
+  "체포·수사": ["#0A0A0A", "#1F1030", "#2C1745"],
+  "정책·법규": ["#0A0A0A", "#0B1C33", "#0F2848"],
+  "연구·리포트": ["#0A0A0A", "#08240F", "#0B3516"],
+  "업계 동향": ["#0A0A0A", "#161616", "#202020"],
 };
 
 export function natureGradient(nature: Nature, deg = 155): string {
   const [a, b, c] = NATURE_STOPS[nature];
   return `linear-gradient(${deg}deg, ${a} 0%, ${b} 55%, ${c} 100%)`;
 }
+
+/** 성격별 글자색 (검은 바탕 위 라벨용): 사건은 경보 빨강, 취약점은 주의 노랑, 나머지는 강조 초록 계열 */
+export const NATURE_TEXT: Record<Nature, string> = {
+  사건: ALERT,
+  "취약점 공지": WARN,
+  "체포·수사": "#C4A7FF",
+  "정책·법규": "#7CB7FF",
+  "연구·리포트": ACCENT,
+  "업계 동향": "#C9D1D9",
+};
 
 // 성격별 아이콘 타일 색 (옅은 배경 + 진한 아이콘, 다크 모드에서는 토큰이 알아서 바뀐다)
 const NATURE_TINT: Record<Nature, { bg: string; fg: string }> = {

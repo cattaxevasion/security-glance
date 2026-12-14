@@ -1,6 +1,5 @@
 // 왼쪽 탐색: Fluent 2 Nav (기본 260px, 640px 이하에서는 오버레이)
-// 모양(C안): 흰 바탕, 선택 항목은 배너의 파랑→보라를 아주 옅게 깔고 왼쪽에 같은 색 막대. 아이콘은 모두 20px,
-// 선택되면 속이 찬(Filled) 아이콘으로 바뀐다.
+// 모양: 터미널 메뉴. 고정폭 글꼴, 선택 항목은 초록 글자 + 앞에 프롬프트(>). 선택되면 속이 찬(Filled) 아이콘으로 바뀐다.
 import {
   NavDivider,
   NavDrawer,
@@ -43,51 +42,53 @@ const Intl = bundleIcon(GlobeFilled, GlobeRegular);
 const Kev = bundleIcon(ShieldErrorFilled, ShieldErrorRegular);
 const Cve = bundleIcon(BugFilled, BugRegular);
 
-/** 배너·상단 바 선과 같은 색 흐름 */
-const BAR = "linear-gradient(180deg, #0f548c 0%, #4a3a9c 100%)";
-const BAR_DARK = "linear-gradient(180deg, #3a86cf 0%, #7b68d6 100%)";
-const SELECTED = "linear-gradient(90deg, rgba(15,84,140,0.13) 0%, rgba(74,58,156,0.05) 100%)";
-const SELECTED_DARK = "linear-gradient(90deg, rgba(58,134,207,0.26) 0%, rgba(123,104,214,0.10) 100%)";
-
 const useStyles = makeStyles({
   drawer: {
     height: "100%",
-    backgroundColor: tokens.colorNeutralBackground1,
+    backgroundColor: tokens.colorNeutralBackground3,
     borderRight: `1px solid ${tokens.colorNeutralStroke2}`,
   },
-  body: { paddingTop: "10px", paddingLeft: 0, paddingRight: "10px" },
+  body: { paddingTop: "12px", paddingLeft: "8px", paddingRight: "8px" },
+  // 터미널 메뉴: 고정폭 글꼴, 선택 항목은 초록 글자 + 앞에 프롬프트(>)
   navItem: {
     backgroundColor: "transparent",
-    borderRadius: `0 ${tokens.borderRadiusXLarge} ${tokens.borderRadiusXLarge} 0`,
-    paddingLeft: "18px",
-    ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover },
-    // 아이콘은 모두 20px로 (기본은 칸만 20px이고 그림은 14px이라 작고 들쭉날쭉해 보였다)
-    "& .fui-NavItem__icon": { width: "20px", height: "20px", fontSize: "20px" },
+    borderRadius: tokens.borderRadiusMedium,
+    paddingLeft: "28px",
+    position: "relative",
+    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2,
+    ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover, color: tokens.colorNeutralForeground1Hover },
+    "& .fui-NavItem__icon": { width: "16px", height: "16px", fontSize: "16px", color: tokens.colorNeutralForeground4 },
     '&[aria-current="page"]': {
-      backgroundImage: SELECTED,
-      color: "#0c3b5e",
-      fontWeight: tokens.fontWeightSemibold,
+      backgroundColor: tokens.colorSubtleBackgroundSelected,
+      color: tokens.colorBrandForeground1,
+      fontWeight: tokens.fontWeightBold,
     },
-    '&[aria-current="page"] .fui-NavItem__icon': { color: "#2b5fb8" },
-    '&[aria-current="page"]::after': { backgroundImage: BAR, width: "3px" },
-  },
-  navItemDark: {
-    '&[aria-current="page"]': { backgroundImage: SELECTED_DARK, color: tokens.colorNeutralForeground1 },
-    '&[aria-current="page"] .fui-NavItem__icon': { color: "#8cbcf0" },
-    '&[aria-current="page"]::after': { backgroundImage: BAR_DARK },
+    '&[aria-current="page"] .fui-NavItem__icon': { color: tokens.colorBrandForeground1 },
+    '&[aria-current="page"]::before': {
+      content: '">"',
+      position: "absolute",
+      left: "10px",
+      color: tokens.colorBrandForeground1,
+    },
+    // Fluent의 선택 막대는 쓰지 않는다 (프롬프트가 대신한다)
+    '&[aria-current="page"]::after': { display: "none" },
   },
   section: {
-    paddingLeft: "18px",
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase200,
-    letterSpacing: "0.04em",
+    paddingLeft: "10px",
+    fontFamily: tokens.fontFamilyMonospace,
+    color: tokens.colorNeutralForeground4,
+    fontSize: tokens.fontSizeBase100,
+    letterSpacing: "0.12em",
+    "::before": { content: '"# "' },
   },
   item: { display: "flex", alignItems: "center", width: "100%", gap: "8px" },
   // 지난 방문 이후 새 소식 수
   fresh: {
     marginLeft: "auto",
     padding: "0 6px",
-    borderRadius: tokens.borderRadiusCircular,
+    borderRadius: tokens.borderRadiusSmall,
     backgroundColor: tokens.colorBrandBackground2,
     color: tokens.colorBrandForeground2,
     fontSize: tokens.fontSizeBase100,
@@ -109,6 +110,7 @@ const useStyles = makeStyles({
     alignItems: "center",
     columnGap: "8px",
     padding: "14px 18px 16px",
+    fontFamily: tokens.fontFamilyMonospace,
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
     color: tokens.colorNeutralForeground3,
     fontSize: tokens.fontSizeBase200,
@@ -130,12 +132,11 @@ interface Props {
   counts: Record<View, number | null>;
   /** 지난 방문 이후 새 소식 수 */
   fresh: Partial<Record<View, number>>;
-  dark: boolean;
 }
 
-export function AppNav({ lang, view, setView, open, overlay, onClose, counts, fresh, dark }: Props) {
+export function AppNav({ lang, view, setView, open, overlay, onClose, counts, fresh }: Props) {
   const s = useStyles();
-  const item = mergeClasses(s.navItem, dark && s.navItemDark);
+  const item = s.navItem;
   const t = STRINGS[lang];
   const regions = REGION_LABELS[lang];
   const visits = useVisitors();

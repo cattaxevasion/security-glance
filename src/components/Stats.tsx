@@ -77,7 +77,8 @@ const useStyles = makeStyles({
   num: {
     fontSize: tokens.fontSizeHero700,
     lineHeight: tokens.lineHeightHero700,
-    fontWeight: tokens.fontWeightSemibold,
+    fontWeight: tokens.fontWeightBold,
+    fontFamily: tokens.fontFamilyMonospace,
     fontVariantNumeric: "tabular-nums",
   },
   text: {
@@ -98,11 +99,10 @@ const useStyles = makeStyles({
     alignItems: "end",
     gap: "16px",
     padding: "14px 18px",
-    border: "none",
+    border: `1px solid ${tokens.colorBrandStroke2}`,
     borderRadius: tokens.borderRadiusXLarge,
-    color: "#fff",
-    backgroundImage: "linear-gradient(120deg, #0c3b5e 0%, #0f548c 40%, #4a3a9c 100%)",
-    boxShadow: tokens.shadow8,
+    color: tokens.colorNeutralForeground1,
+    backgroundColor: tokens.colorNeutralBackground1,
     font: "inherit",
     textAlign: "left",
     "@media (max-width: 1100px)": { gridColumn: "1 / -1" },
@@ -110,13 +110,20 @@ const useStyles = makeStyles({
   },
   heroClickable: {
     cursor: "pointer",
-    ":hover": { filter: "brightness(1.06)" },
-    ":focus-visible": { outline: "2px solid #fff", outlineOffset: "-4px" },
+    ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
+    ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "1px" },
   },
   heroText: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 },
-  heroLabel: { color: "rgba(255,255,255,0.88)", fontWeight: tokens.fontWeightSemibold },
-  heroSub: { color: "rgba(255,255,255,0.75)" },
-  heroNum: { fontSize: "40px", lineHeight: "46px", fontWeight: tokens.fontWeightBold, fontVariantNumeric: "tabular-nums" },
+  heroLabel: { color: tokens.colorNeutralForeground3 },
+  heroSub: { color: tokens.colorNeutralForeground3 },
+  heroNum: {
+    fontSize: "40px",
+    lineHeight: "46px",
+    fontWeight: tokens.fontWeightBold,
+    fontFamily: tokens.fontFamilyMonospace,
+    fontVariantNumeric: "tabular-nums",
+    color: tokens.colorBrandForeground1,
+  },
   bars: {
     display: "flex",
     alignItems: "flex-end",
@@ -126,13 +133,13 @@ const useStyles = makeStyles({
     width: "100%",
     maxWidth: "200px",
   },
-  // 맨 오른쪽(가장 최근) 막대만 흰색
+  // 맨 오른쪽(가장 최근) 막대만 강조색
   bar: {
     flex: 1,
     minHeight: "3px",
-    borderRadius: "2px 2px 0 0",
-    backgroundColor: "rgba(255,255,255,0.35)",
-    ":last-child": { backgroundColor: "#fff" },
+    borderRadius: "1px 1px 0 0",
+    backgroundColor: tokens.colorBrandStroke2,
+    ":last-child": { backgroundColor: tokens.colorBrandForeground1 },
   },
 });
 

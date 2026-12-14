@@ -14,14 +14,17 @@ import {
   tokens,
   useId,
   useToastController,
-  webDarkTheme,
-  webLightTheme,
-  type Theme,
 } from "@fluentui/react-components";
 import { CheckmarkCircleFilled } from "@fluentui/react-icons";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
-import "pretendard-jp/dist/web/variable/pretendardvariable-jp-dynamic-subset.css";
+import "@fontsource/ibm-plex-sans-kr/400.css";
+import "@fontsource/ibm-plex-sans-kr/600.css";
+import "@fontsource/ibm-plex-sans-kr/700.css";
+import "@fontsource/ibm-plex-sans-jp/400.css";
+import "@fontsource/ibm-plex-sans-jp/600.css";
+import "@fontsource/ibm-plex-sans-jp/700.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
+import "@fontsource/jetbrains-mono/latin-700.css";
 import type { Region } from "../../shared/taxonomy";
 import { joinTopics, topicFile, type TopicCore, type TopicPart, type TopicTexts } from "../../shared/topic-files";
 import type { ArticleRef, Briefing, CveEntry, Meta, VulnData } from "../../shared/types";
@@ -29,7 +32,8 @@ import { FONT_STACK, REGION_LABELS, STRINGS, detectLang, saveLang, type Lang } f
 import { AppHeader } from "./AppHeader";
 import { AppNav, VIEWS, type View } from "./AppNav";
 import { DetailPanel, type Selection } from "./DetailPanel";
-import { useNarrow, usePrefersDark } from "./hooks";
+import { useNarrow } from "./hooks";
+import { makeTheme } from "./theme";
 import { BriefingPage } from "./BriefingPage";
 import { dayStart, relativeTime } from "./format";
 import { setNameEnglish, setNameReadings, sourceLabel } from "./text";
@@ -74,10 +78,6 @@ const useStyles = makeStyles({
   toastIcon: { color: tokens.colorPaletteGreenForeground1 },
   bar: { margin: "16px 32px 0" },
 });
-
-function makeTheme(dark: boolean, lang: Lang): Theme {
-  return { ...(dark ? webDarkTheme : webLightTheme), fontFamilyBase: FONT_STACK[lang] };
-}
 
 declare global {
   interface Window {
@@ -214,11 +214,11 @@ export default function App() {
   const m = useMotion();
   const toasterId = useId("toaster");
   const { dispatchToast } = useToastController(toasterId);
-  const dark = usePrefersDark();
   const narrow = useNarrow();
   const initial = useMemo(readUrl, []);
 
   const [lang, setLangState] = useState<Lang>(() => initial.lang ?? detectLang());
+  const theme = useMemo(() => makeTheme(FONT_STACK[lang]), [lang]);
   const [view, setViewState] = useState<View>(initial.view);
   const [newsQuery, setNewsQuery] = useState(isVulnView(initial.view) ? "" : initial.q);
   const [vulnQuery, setVulnQuery] = useState(isVulnView(initial.view) ? initial.q : "");
@@ -621,7 +621,7 @@ export default function App() {
   const pageTitle = view === "all" ? t.navAll : view === "INTL" || view === "JP" ? REGION_LABELS[lang][view] : "";
 
   return (
-    <FluentProvider theme={makeTheme(dark, lang)}>
+    <FluentProvider theme={theme}>
       <div className={s.root}>
         {/* 키보드 사용자를 위한 본문 바로가기: Tab을 처음 누를 때만 보인다 */}
         <a
@@ -637,7 +637,6 @@ export default function App() {
         <AppHeader
           lang={lang}
           setLang={setLang}
-          dark={dark}
           narrow={narrow}
           navOpen={navOpen}
           toggleNav={() => setNavOpen(!navOpen)}
@@ -661,8 +660,7 @@ export default function App() {
             onClose={() => setNavOpen(false)}
             counts={counts}
             fresh={fresh}
-            dark={dark}
-          />
+            />
           <main id="main" tabIndex={-1} className={s.main}>
             {failed.length > 0 && isTopicView(view) && (
               <MessageBar intent="warning" className={s.bar}>

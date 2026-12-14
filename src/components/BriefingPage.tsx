@@ -1,4 +1,4 @@
-// 오늘의 브리핑: 첫 화면. 위쪽 배너에 AI 헤드라인, 왼쪽에 오늘의 항목 카드,
+// 오늘의 브리핑: 첫 화면. 위쪽 머리 패널에 AI 헤드라인, 왼쪽에 오늘의 항목,
 // 오른쪽에 주목 인시던트·새 KEV·많이 언급된 위협 그룹 위젯 (넓은 화면에서 빈 공간을 정보로 채운다).
 import {
   Button,
@@ -19,8 +19,6 @@ import {
   ArrowRightRegular,
   ChevronDownRegular,
   HistoryRegular,
-  LightbulbRegular,
-  SparkleFilled,
 } from "@fluentui/react-icons";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Nature } from "../../shared/taxonomy";
@@ -28,7 +26,8 @@ import type { Briefing, Topic, VulnData } from "../../shared/types";
 import { LOCALE, REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import type { View } from "./AppNav";
 import { relativeTime, timeOfDay } from "./format";
-import { NATURE_ICON, natureGradient } from "./marks";
+import { NATURE_ICON, NATURE_TEXT } from "./marks";
+import { ACCENT, ALERT, WARN } from "./theme";
 import { stagger, useMotion } from "./motion";
 import { usePageStyles } from "./page";
 import { namesOf, pendingEn, textOf, titleOf } from "./text";
@@ -43,45 +42,16 @@ const useStyles = makeStyles({
   page: { maxWidth: "1320px" },
   // 휴대폰: 속보 띠·스토리가 헤더 바로 아래부터 화면 폭 전체로
   pageFlush: { paddingTop: 0 },
-  // ── 배너 ──
+  // ── 머리 패널: 속보 줄 + 파일 경로 모양 라벨 + 큰 헤드라인 ──
   hero: {
     position: "relative",
     overflow: "hidden",
     padding: "28px 32px 30px",
     borderRadius: tokens.borderRadiusXLarge,
-    color: "#fff",
-    backgroundImage: [
-      "radial-gradient(900px 320px at 100% 0%, rgba(160, 110, 240, 0.55), transparent 60%)",
-      "radial-gradient(700px 280px at 0% 100%, rgba(40, 140, 240, 0.55), transparent 60%)",
-      "linear-gradient(120deg, #0c3b5e 0%, #0f548c 40%, #4a3a9c 100%)",
-    ].join(", "),
-    boxShadow: tokens.shadow8,
-    "@media (max-width: 640px)": { padding: "20px 18px 22px", borderRadius: tokens.borderRadiusLarge },
-    // 처음 열 때 빛이 한 번 지나가고 멈춘다
-    "::after": {
-      content: '""',
-      position: "absolute",
-      inset: 0,
-      backgroundImage: "linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.18) 50%, transparent 70%)",
-      transform: "translateX(-100%)",
-      animationName: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
-      animationDuration: "1.4s",
-      animationDelay: "250ms",
-      animationTimingFunction: tokens.curveEasyEase,
-      animationIterationCount: 1,
-      animationFillMode: "forwards",
-      pointerEvents: "none",
-      "@media (prefers-reduced-motion: reduce)": { animationName: "none", display: "none" },
-    },
-  },
-  heroDeco: {
-    position: "absolute",
-    right: "-24px",
-    top: "-28px",
-    fontSize: "200px",
-    color: "rgba(255,255,255,0.08)",
-    pointerEvents: "none",
-    "@media (max-width: 640px)": { display: "none" },
+    color: tokens.colorNeutralForeground1,
+    backgroundColor: tokens.colorNeutralBackground1,
+    boxShadow: tokens.shadow4,
+    "@media (max-width: 640px)": { padding: "20px 18px 22px" },
   },
   heroTop: {
     position: "relative",
@@ -90,40 +60,35 @@ const useStyles = makeStyles({
     alignItems: "center",
     justifyContent: "space-between",
     gap: "8px",
-  },
-  aiChip: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "6px",
-    height: "24px",
-    padding: "0 10px",
-    borderRadius: "12px",
-    backgroundColor: "rgba(255,255,255,0.16)",
+    fontFamily: tokens.fontFamilyMonospace,
     fontSize: tokens.fontSizeBase200,
-    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground3,
+    "& .fui-Button": { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightRegular },
   },
-  heroDate: { color: "rgba(255,255,255,0.8)", marginLeft: "10px" },
+  aiChip: { display: "inline-flex", alignItems: "center", gap: "8px" },
+  led: { width: "8px", height: "8px", borderRadius: "50%", backgroundColor: tokens.colorBrandForeground1 },
+  heroDate: { marginLeft: "10px" },
+  // 화면 제목은 작은 프롬프트 줄로, 헤드라인이 가장 크게
   heroTitle: {
     position: "relative",
-    margin: "14px 0 8px",
-    fontSize: tokens.fontSizeHero800,
-    lineHeight: tokens.lineHeightHero800,
-    fontWeight: tokens.fontWeightSemibold,
-    "@media (max-width: 640px)": { fontSize: tokens.fontSizeBase600, lineHeight: tokens.lineHeightBase600 },
+    margin: "18px 0 8px",
+    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: tokens.lineHeightBase300,
+    fontWeight: tokens.fontWeightBold,
+    color: tokens.colorBrandForeground1,
+    "::before": { content: '"> "' },
   },
   heroText: {
     position: "relative",
     margin: 0,
-    maxWidth: "760px",
-    fontSize: "17px",
-    lineHeight: "28px",
-    color: "rgba(255,255,255,0.95)",
+    maxWidth: "980px",
+    fontSize: "clamp(20px, 2.3vw, 30px)",
+    lineHeight: 1.45,
+    fontWeight: tokens.fontWeightBold,
+    color: tokens.colorNeutralForeground1Hover,
   },
-  heroBtn: {
-    color: "#fff",
-    ":hover": { color: "#fff", backgroundColor: "rgba(255,255,255,0.14)" },
-    ":hover:active": { color: "#fff", backgroundColor: "rgba(255,255,255,0.22)" },
-  },
+  heroBtn: { color: tokens.colorNeutralForeground2 },
   // ── 본문 2단 ──
   grid: {
     display: "grid",
@@ -133,70 +98,79 @@ const useStyles = makeStyles({
     "@media (min-width: 1180px)": { gridTemplateColumns: "minmax(0, 1fr) 340px", alignItems: "start" },
   },
   items: { display: "flex", flexDirection: "column", gap: "12px", margin: 0, padding: 0, listStyle: "none" },
-  // B안: 카드 위쪽 그라데이션 머리띠 (모바일 스토리 카드와 같은 성격별 색)
-  card: { overflow: "hidden" },
+  // 항목: 왼쪽에 [번호] 성격 · 지역 · 출처 수 (고정폭), 오른쪽에 제목·본문
+  card: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: "6px 20px",
+    padding: "20px 24px",
+    "@media (min-width: 900px)": { gridTemplateColumns: "160px minmax(0, 1fr)" },
+    "@media (max-width: 640px)": { padding: "16px" },
+  },
   band: {
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    padding: "10px 24px",
-    color: "#fff",
+    fontFamily: tokens.fontFamilyMonospace,
     fontSize: tokens.fontSizeBase200,
-    backgroundImage: "linear-gradient(100deg, #0c3b5e 0%, #0f548c 55%, #4a3a9c 100%)",
-    "@media (max-width: 640px)": { padding: "10px 16px" },
+    lineHeight: "22px",
+    color: tokens.colorNeutralForeground3,
   },
-  bandNum: {
-    width: "26px",
-    height: "26px",
-    borderRadius: "50%",
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.22)",
-    fontWeight: tokens.fontWeightSemibold,
-    fontVariantNumeric: "tabular-nums",
-  },
-  bandIcon: { fontSize: "16px", display: "inline-flex" },
-  bandNature: { fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase300 },
-  bandMeta: { color: "rgba(255,255,255,0.85)" },
-  cardBody: { padding: "16px 24px 18px", "@media (max-width: 640px)": { padding: "14px 16px 16px" } },
+  bandNature: { display: "flex", alignItems: "center", gap: "6px", fontWeight: tokens.fontWeightBold },
+  bandIcon: { fontSize: "14px", display: "inline-flex" },
+  bandMeta: { display: "block" },
+  cardBody: { minWidth: 0 },
   title: {
     margin: "0 0 8px",
-    fontSize: "18px",
-    lineHeight: "26px",
-    fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground1,
+    fontSize: "20px",
+    lineHeight: "29px",
+    fontWeight: tokens.fontWeightBold,
+    color: tokens.colorNeutralForeground1Hover,
   },
-  body: { fontSize: "15px", lineHeight: "26px", color: tokens.colorNeutralForeground1, margin: 0 },
+  body: { fontSize: "15px", lineHeight: "26px", color: tokens.colorNeutralForeground2, margin: 0 },
   why: {
-    display: "flex",
-    gap: "8px",
-    alignItems: "flex-start",
-    marginTop: "12px",
-    padding: "10px 12px",
+    margin: "12px 0 0",
+    padding: "10px 14px",
     borderRadius: tokens.borderRadiusMedium,
-    backgroundColor: tokens.colorNeutralBackground3,
+    border: `1px dashed ${tokens.colorBrandStroke2}`,
     color: tokens.colorNeutralForeground2,
     fontSize: tokens.fontSizeBase300,
     lineHeight: "22px",
   },
-  whyIcon: { color: tokens.colorPaletteMarigoldForeground1, fontSize: "18px", flexShrink: 0, marginTop: "2px" },
-  whyLabel: { fontWeight: tokens.fontWeightSemibold, color: tokens.colorNeutralForeground1, marginRight: "6px" },
-  more: { marginTop: "8px", marginLeft: "-8px" },
+  whyLabel: {
+    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightBold,
+    color: tokens.colorBrandForeground1,
+    marginRight: "10px",
+    "::before": { content: '"// "' },
+  },
+  more: { marginTop: "8px", marginLeft: "-8px", fontFamily: tokens.fontFamilyMonospace },
   // ── 오른쪽 위젯 ──
   rail: { display: "flex", flexDirection: "column", gap: "12px" },
-  // 위젯: 흰 카드는 그대로, 위에 위젯별 색 선 3px (왼쪽 브리핑 카드의 머리띠보다 한발 물러난 표시)
-  widget: {
-    padding: "18px 18px 14px",
-    position: "relative",
-    overflow: "hidden",
-    "::before": { content: '""', position: "absolute", left: 0, right: 0, top: 0, height: "3px" },
-    "@media (max-width: 640px)": { padding: "16px 16px 12px" },
+  // 위젯: 패널 머리줄에 위젯별 색 표시등 + 고정폭 제목
+  widget: { overflow: "hidden", padding: "0 18px 12px", "@media (max-width: 640px)": { padding: "0 16px 10px" } },
+  widgetHead: {
+    display: "flex",
+    alignItems: "center",
+    gap: "10px",
+    margin: "0 -18px 8px",
+    padding: "8px 18px",
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    fontFamily: tokens.fontFamilyMonospace,
+    "& .fui-Button": { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightRegular },
   },
-  widgetAccent: { "::before": { backgroundImage: "var(--widget-accent)" } },
-  widgetHead: { display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" },
-  widgetTitle: { flex: 1, minWidth: 0, "& .fui-Subtitle2": { margin: 0, fontWeight: tokens.fontWeightBold } },
-  widgetSub: { display: "block", color: tokens.colorNeutralForeground3 },
+  widgetLed: { width: "8px", height: "8px", borderRadius: "50%", flexShrink: 0, backgroundColor: "var(--widget-accent)" },
+  widgetTitle: {
+    flex: 1,
+    minWidth: 0,
+    "& .fui-Subtitle2": {
+      margin: 0,
+      fontFamily: tokens.fontFamilyMonospace,
+      fontSize: tokens.fontSizeBase200,
+      lineHeight: tokens.lineHeightBase200,
+      fontWeight: tokens.fontWeightBold,
+      color: tokens.colorNeutralForeground1,
+    },
+  },
+  widgetSub: { display: "block", color: tokens.colorNeutralForeground3, fontFamily: tokens.fontFamilyMonospace },
   wList: { margin: 0, padding: 0, listStyle: "none" },
   // 순서가 있는 목록: 01·02… 회색 번호
   wNumbered: {
@@ -207,7 +181,7 @@ const useStyles = makeStyles({
       paddingTop: "10px",
       fontSize: tokens.fontSizeBase200,
       lineHeight: tokens.lineHeightBase300,
-      fontWeight: tokens.fontWeightSemibold,
+      fontFamily: tokens.fontFamilyMonospace,
       color: tokens.colorNeutralForeground4,
       fontVariantNumeric: "tabular-nums",
     },
@@ -266,8 +240,8 @@ const useStyles = makeStyles({
     gap: "6px",
     height: "26px",
     padding: "0 10px",
-    borderRadius: "13px",
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusMedium,
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
     backgroundColor: tokens.colorNeutralBackground1,
     font: "inherit",
     fontSize: tokens.fontSizeBase200,
@@ -296,16 +270,11 @@ interface Props {
   onOrder: (ids: string[]) => void;
 }
 
-/** 위젯 위 색 선: 배너·카드 머리띠와 같은 색 계열 */
-const ACCENT = {
-  brand: "linear-gradient(90deg, #0c3b5e, #0f548c 45%, #4a3a9c)",
-  incident: "linear-gradient(90deg, #8e1b22, #b4232a 45%, #7a1f5c)",
-  kev: "linear-gradient(90deg, #8e2a1b, #c4511b 50%, #a3302a)",
-  actor: "linear-gradient(90deg, #5c1a52, #8a1f6d 50%, #4a3a9c)",
-};
+/** 위젯 머리줄 표시등 색 */
+const WIDGET_LED = { brand: ACCENT, incident: ALERT, kev: WARN, actor: "#C4A7FF" };
 
 function Widget(p: {
-  accent: keyof typeof ACCENT;
+  accent: keyof typeof WIDGET_LED;
   title: string;
   sub: string;
   action?: { label: string; onClick: () => void };
@@ -317,10 +286,11 @@ function Widget(p: {
   const m = useMotion();
   return (
     <section
-      className={mergeClasses(ps.surface, s.widget, s.widgetAccent, m.enter)}
-      style={{ ...stagger(p.index + 2, 80), ["--widget-accent" as string]: ACCENT[p.accent] }}
+      className={mergeClasses(ps.surface, s.widget, m.enter)}
+      style={{ ...stagger(p.index + 2, 80), ["--widget-accent" as string]: WIDGET_LED[p.accent] }}
     >
       <div className={s.widgetHead}>
+        <span className={s.widgetLed} aria-hidden />
         <div className={s.widgetTitle}>
           <Subtitle2 as="h2">{p.title}</Subtitle2>
           <Caption1 className={s.widgetSub}>{p.sub}</Caption1>
@@ -413,12 +383,11 @@ export function BriefingPage(p: Props) {
           {/* 배너 */}
           <header className={mergeClasses(s.hero, m.enter)} key={b?.date ?? "none"}>
             <BreakingBar lang={lang} topics={topics} onOpen={p.onOpen} variant="banner" />
-            <SparkleFilled className={s.heroDeco} aria-hidden />
             <div className={s.heroTop}>
               <span>
                 <span className={s.aiChip}>
-                  <SparkleFilled aria-hidden />
-                  {t.aiGenerated}
+                  <span className={s.led} aria-hidden />
+                  {b ? `briefing/${b.date}` : "briefing"} · {t.aiGenerated}
                 </span>
                 {b && <span className={s.heroDate}>{fmtDate(b.date)}</span>}
               </span>
@@ -459,33 +428,31 @@ export function BriefingPage(p: Props) {
               const topic = byId.get(it.topicId);
               return (
                 <li key={it.topicId} className={mergeClasses(ps.surface, s.card, m.enter)} style={stagger(i + 1, 90)}>
-                  {/* 머리띠: 성격별 그라데이션 위에 번호·성격·지역·출처 (모바일 스토리와 같은 색) */}
-                  <div
-                    className={s.band}
-                    style={{ backgroundImage: topic ? natureGradient(topic.nature, 100) : undefined }}
-                  >
-                    <span className={s.bandNum}>{i + 1}</span>
+                  {/* 왼쪽 칸: [번호] 성격 · 지역 · 출처 수 */}
+                  <div className={s.band}>
+                    <span className={s.bandNature} style={{ color: topic ? NATURE_TEXT[topic.nature] : undefined }}>
+                      [{String(i + 1).padStart(2, "0")}]
+                      {topic && (
+                        <>
+                          <BandIcon nature={topic.nature} />
+                          {tagLabel(lang, topic.nature)}
+                        </>
+                      )}
+                    </span>
                     {topic && (
-                      <>
-                        <BandIcon nature={topic.nature} />
-                        <span className={s.bandNature}>{tagLabel(lang, topic.nature)}</span>
-                        <span className={s.bandMeta}>
-                          {topic.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} ·{" "}
-                          {t.sourcesCount(topic.sources.length)}
-                        </span>
-                      </>
+                      <span className={s.bandMeta}>
+                        {topic.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} ·{" "}
+                        {t.sourcesCount(topic.sources.length)}
+                      </span>
                     )}
                   </div>
                   <div className={s.cardBody}>
                     <h2 className={s.title}>{nb(pendingEn(lang, textOf(lang, it.titleKo, it.titleJa, it.titleEn)))}</h2>
                     <p className={s.body}>{nb(pendingEn(lang, textOf(lang, it.bodyKo, it.bodyJa, it.bodyEn)))}</p>
-                    <div className={s.why}>
-                      <LightbulbRegular className={s.whyIcon} aria-hidden />
-                      <span>
-                        <span className={s.whyLabel}>{t.briefingWhy}</span>
-                        {nb(pendingEn(lang, textOf(lang, it.whyKo, it.whyJa, it.whyEn)))}
-                      </span>
-                    </div>
+                    <p className={s.why}>
+                      <span className={s.whyLabel}>{t.briefingWhy}</span>
+                      {nb(pendingEn(lang, textOf(lang, it.whyKo, it.whyJa, it.whyEn)))}
+                    </p>
                     {topic && (
                       <Button
                         className={s.more}
