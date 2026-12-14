@@ -22,8 +22,7 @@ const COVER_MS = 5000;
 const ITEM_MS = 9000;
 
 // 카드 배경: 흰 글자가 충분히 읽히는 짙은 그라디언트. 성격마다 색 계열을 바꿔 넘길 때 리듬이 생긴다.
-const COVER_BG =
-  "radial-gradient(500px 260px at 100% 0%, rgba(160,110,240,.6), transparent 60%), radial-gradient(420px 260px at 0% 100%, rgba(40,140,240,.55), transparent 60%), linear-gradient(150deg, #0c3b5e 0%, #0f548c 45%, #4a3a9c 100%)";
+const COVER_BG = "linear-gradient(155deg, #0A0A0A 0%, #08240F 55%, #0B3516 100%)";
 
 const useStyles = makeStyles({
   frame: {

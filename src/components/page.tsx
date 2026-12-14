@@ -32,7 +32,14 @@ export const usePageStyles = makeStyles({
     },
   },
   titleRow: { display: "flex", alignItems: "baseline", gap: "12px", marginBottom: "4px" },
-  title: { margin: 0 },
+  // 제목 앞에 프롬프트
+  title: {
+    margin: 0,
+    fontSize: tokens.fontSizeBase600,
+    lineHeight: tokens.lineHeightBase600,
+    color: tokens.colorNeutralForeground1Hover,
+    "::before": { content: '"> "', color: tokens.colorBrandForeground1, fontFamily: tokens.fontFamilyMonospace },
+  },
   desc: { color: tokens.colorNeutralForeground3, maxWidth: "760px", marginTop: "4px", display: "block" },
   command: {
     display: "flex",
@@ -44,7 +51,12 @@ export const usePageStyles = makeStyles({
     paddingBottom: "4px",
   },
   commandGroup: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px" },
-  count: { color: tokens.colorNeutralForeground3, paddingLeft: "4px", whiteSpace: "nowrap" },
+  count: {
+    color: tokens.colorNeutralForeground3,
+    paddingLeft: "4px",
+    whiteSpace: "nowrap",
+    fontFamily: tokens.fontFamilyMonospace,
+  },
   pageSearch: { width: "100%", marginTop: "12px" },
   filters: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", marginBottom: "12px" },
   tableWrap: {
@@ -53,6 +65,12 @@ export const usePageStyles = makeStyles({
     borderRadius: tokens.borderRadiusXLarge,
     boxShadow: tokens.shadow4,
     padding: "4px 8px",
+    // 표 머리는 작은 고정폭 라벨
+    "& .fui-TableHeaderCell": {
+      fontFamily: tokens.fontFamilyMonospace,
+      fontSize: tokens.fontSizeBase100,
+      color: tokens.colorNeutralForeground4,
+    },
     "@media (max-width: 640px)": {
       padding: "4px 16px",
       borderRadius: 0,

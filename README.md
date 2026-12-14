@@ -107,7 +107,8 @@ data/                   내부 상태: state.json(제외·실패·다시 판정 
                         lang-forced.json(기계 변환한 필드의 원래 글 — 다음 실행에서 모델로 다시 고침)
 scripts/collect/quality.ts  품질 점검(전체 실행): 일반 해설·홍보·생활 팁 글 다시 판정, 본문 다시 읽기, 일본 관련 여부 다시 묻기,
                         요약 속 연도가 의심스러운 기사 다시 요약
-src/components/         Fluent 2 화면 (React): AppHeader, AppNav, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
+src/components/         화면 (React + Fluent 컴포넌트): AppHeader, AppNav, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
+                        theme.ts(터미널 테마: 늘 어두운 화면, 검정 + 초록 강조 + 경보 빨강, 라벨·숫자는 고정폭 글꼴. 색·모서리·선은 여기서만 바꾼다)
                         motion.ts(Fluent 모션 토큰 기반 애니메이션)
 src/i18n.ts             한/日/英 화면 글자와 태그 라벨
 ```

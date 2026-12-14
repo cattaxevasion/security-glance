@@ -1,4 +1,4 @@
-// 상단 앱 바: Microsoft 365 / Defender 포털과 같은 48px 브랜드 바
+// 상단 앱 바: 터미널 상태 줄 (사이트 이름 · 검색 프롬프트 · 언어 · 수집 상태)
 import {
   Body1,
   Button,
@@ -20,7 +20,6 @@ import {
   tokens,
 } from "@fluentui/react-components";
 import {
-  ArrowSyncRegular,
   CheckmarkCircleFilled,
   ErrorCircleFilled,
   LocalLanguageRegular,
@@ -35,6 +34,7 @@ import { sourceLabel } from "./text";
 const STALE_SOURCE_MS = 14 * 86400_000;
 
 const useStyles = makeStyles({
+  // 터미널 상태 줄: 검은 바 + 고정폭 글꼴. Safari 상단 바 색(theme-color)도 이 바탕색과 맞춰 index.astro에 둔다.
   bar: {
     height: "48px",
     flexShrink: 0,
@@ -44,74 +44,65 @@ const useStyles = makeStyles({
     gap: "12px",
     paddingLeft: "4px",
     paddingRight: "8px",
-    // 흰 바 + 맨 위에 배너와 같은 색의 그라데이션 선 (D안). 파란 띠는 배너와 겹쳐 무거워 보여서 뺐다.
-    // Safari 상단 바 색(theme-color)도 이 바탕색과 맞춰 index.astro에 둔다.
     position: "relative",
     backgroundColor: tokens.colorNeutralBackground1,
     color: tokens.colorNeutralForeground1,
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    fontFamily: tokens.fontFamilyMonospace,
     zIndex: 2,
-    "::before": {
-      content: '""',
-      position: "absolute",
-      left: 0,
-      right: 0,
-      top: 0,
-      height: "3px",
-      backgroundImage: "linear-gradient(90deg, #0c3b5e 0%, #0f548c 40%, #4a3a9c 100%)",
-    },
-  },
-  barDark: {
-    // 어두운 화면에서는 같은 색 흐름을 밝게
-    "::before": { backgroundImage: "linear-gradient(90deg, #2a6aa8 0%, #3a86cf 40%, #7b68d6 100%)" },
+    "& .fui-Button": { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightRegular },
   },
   left: { display: "flex", alignItems: "center", gap: "4px", minWidth: 0 },
   onBrand: {
-    color: "inherit",
-    ":hover": { color: "inherit", backgroundColor: tokens.colorSubtleBackgroundHover },
-    ":hover:active": { color: "inherit", backgroundColor: tokens.colorSubtleBackgroundPressed },
+    color: tokens.colorNeutralForeground2,
+    ":hover": { color: tokens.colorNeutralForeground1Hover, backgroundColor: tokens.colorSubtleBackgroundHover },
+    ":hover:active": { color: tokens.colorNeutralForeground1Hover, backgroundColor: tokens.colorSubtleBackgroundPressed },
   },
   brand: {
     display: "flex",
     alignItems: "center",
     gap: "8px",
-    fontSize: tokens.fontSizeBase400,
-    fontWeight: tokens.fontWeightSemibold,
+    fontSize: tokens.fontSizeBase300,
+    fontWeight: tokens.fontWeightBold,
     whiteSpace: "nowrap",
     paddingLeft: "4px",
     // 사이트 이름을 누르면 첫 화면(오늘의 브리핑)으로
-    color: "inherit",
+    color: tokens.colorBrandForeground1,
     textDecorationLine: "none",
     borderRadius: tokens.borderRadiusMedium,
     paddingRight: "6px",
     ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "2px" },
   },
-  brandIcon: { fontSize: "20px", color: tokens.colorBrandForeground1 },
+  brandIcon: { fontSize: "18px" },
   center: { display: "flex", justifyContent: "center", minWidth: 0 },
-  search: { width: "100%", maxWidth: "468px" },
+  // 검색: 프롬프트($)가 붙은 입력 줄
+  search: {
+    width: "100%",
+    maxWidth: "520px",
+    fontFamily: tokens.fontFamilyMonospace,
+    backgroundColor: tokens.colorNeutralBackground5,
+    border: `1px solid ${tokens.colorNeutralStroke1}`,
+    borderRadius: tokens.borderRadiusMedium,
+    "& input": { fontFamily: tokens.fontFamilyMonospace, fontSize: tokens.fontSizeBase200 },
+    "& input::placeholder": { color: tokens.colorNeutralForeground3 },
+  },
+  prompt: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightBold },
   right: { display: "flex", alignItems: "center", gap: "2px" },
+  // 수집 상태 표시등 (정상: 초록, 실패한 출처 있음: 빨강)
+  led: { width: "8px", height: "8px", borderRadius: "50%", flexShrink: 0, backgroundColor: tokens.colorBrandForeground1 },
+  ledBad: { backgroundColor: tokens.colorPaletteRedForeground1 },
   status: { display: "flex", flexDirection: "column", gap: "8px", minWidth: "260px" },
   statusRow: { display: "flex", alignItems: "center", gap: "8px" },
-  ok: { color: tokens.colorPaletteGreenForeground1, flexShrink: 0 },
+  ok: { color: tokens.colorBrandForeground1, flexShrink: 0 },
   bad: { color: tokens.colorPaletteRedForeground1, flexShrink: 0 },
   muted: { color: tokens.colorNeutralForeground3 },
   stale: { color: tokens.colorStatusWarningForeground1 },
-  dot: {
-    width: "8px",
-    height: "8px",
-    borderRadius: "50%",
-    backgroundColor: tokens.colorPaletteRedBackground3,
-    border: `1.5px solid ${tokens.colorNeutralBackground1}`,
-    marginLeft: "-6px",
-    marginTop: "-10px",
-  },
 });
 
 interface Props {
   lang: Lang;
   setLang: (l: Lang) => void;
-  dark: boolean;
   narrow: boolean;
   navOpen: boolean;
   toggleNav: () => void;
@@ -126,7 +117,6 @@ interface Props {
 export function AppHeader({
   lang,
   setLang,
-  dark,
   narrow,
   navOpen,
   toggleNav,
@@ -141,7 +131,7 @@ export function AppHeader({
   const failed = meta?.sources.filter((x) => !x.ok) ?? [];
 
   return (
-    <header className={mergeClasses(s.bar, dark && s.barDark)}>
+    <header className={s.bar}>
       <div className={s.left}>
         <Tooltip content={navOpen ? t.collapseNav : t.expandNav} relationship="label">
           <Hamburger className={s.onBrand} onClick={toggleNav} aria-expanded={navOpen} />
@@ -157,7 +147,7 @@ export function AppHeader({
           }}
         >
           <ShieldRegular className={s.brandIcon} aria-hidden />
-          {t.appName}
+          security-glance
         </a>
       </div>
 
@@ -168,6 +158,11 @@ export function AppHeader({
               className={s.search}
               size="medium"
               appearance="filled-darker"
+              contentBefore={
+                <span className={s.prompt} aria-hidden>
+                  $
+                </span>
+              }
               placeholder={`${searchPlaceholder}  ( / )`}
               aria-label={searchPlaceholder}
               value={query}
@@ -207,7 +202,7 @@ export function AppHeader({
               <Button
                 appearance="transparent"
                 className={s.onBrand}
-                icon={<ArrowSyncRegular />}
+                icon={<span className={mergeClasses(s.led, failed.length > 0 && s.ledBad)} aria-hidden />}
                 aria-label={[
                   t.navStatus,
                   t.updated(relativeTime(lang, meta.updatedAt)),
@@ -217,7 +212,6 @@ export function AppHeader({
                   .join(" · ")}
               >
                 {narrow ? null : t.updated(relativeTime(lang, meta.updatedAt))}
-                {failed.length > 0 && <span className={s.dot} aria-hidden />}
               </Button>
             </PopoverTrigger>
             <PopoverSurface aria-label={t.navStatus}>

@@ -22,10 +22,9 @@ const description =
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="color-scheme" content="light dark" />
-    <!-- Safari 상단·하단 바 색: 사이트 상단 바(흰색 / 어두운 회색)와 맞춰 이어 보이게. 그라데이션은 받지 않아 단색만 -->
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#292929" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="dark" />
+    <!-- Safari 상단·하단 바 색: 사이트 상단 바(검정)와 맞춰 이어 보이게 -->
+    <meta name="theme-color" content="#0a0a0a" />
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <title>Security Glance</title>
     <!--
@@ -53,14 +52,8 @@ const description =
     </script>
     <style is:global>
       :root {
-        --page-bg: #fafafa;
-        --page-fg: #616161;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --page-bg: #1f1f1f;
-          --page-fg: #adadad;
-        }
+        --page-bg: #050505;
+        --page-fg: #00ff41;
       }
       html,
       body {
@@ -112,7 +105,7 @@ const description =
         display: grid;
         place-items: center;
         color: var(--page-fg);
-        font: 14px "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+        font: 14px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       }
     </style>
   </head>
