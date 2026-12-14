@@ -33,6 +33,7 @@ import { usePageStyles } from "./page";
 import { namesOf, pendingEn, textOf, titleOf } from "./text";
 import { PRIORITY_THRESHOLD, rankScore } from "./TopicsPage";
 import { nb } from "./NoBreak";
+import { Typewriter } from "./Typewriter";
 
 // 휴대폰에서만 쓰는 스토리 카드는 그때 받는다
 import { BreakingBar } from "./Breaking";
@@ -415,7 +416,13 @@ export function BriefingPage(p: Props) {
               )}
             </div>
             <h1 className={s.heroTitle}>{t.briefingTitle}</h1>
-            <p className={s.heroText}>{b ? nb(pendingEn(lang, textOf(lang, b.headlineKo, b.headlineJa, b.headlineEn))) : t.briefingEmpty}</p>
+            <p className={s.heroText}>
+              {b ? (
+                <Typewriter text={pendingEn(lang, textOf(lang, b.headlineKo, b.headlineJa, b.headlineEn))} />
+              ) : (
+                t.briefingEmpty
+              )}
+            </p>
           </header>
         </>
       )}
