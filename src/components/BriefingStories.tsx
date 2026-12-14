@@ -15,6 +15,7 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import type { Briefing, Topic } from "../../shared/types";
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import { NATURE_ICON, natureGradient } from "./marks";
+import { Typewriter } from "./Typewriter";
 import { pendingEn, textOf } from "./text";
 import { nb } from "./NoBreak";
 
@@ -336,7 +337,9 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
             <>
               <span className={s.coverDate}>{dateLabel}</span>
               <h1 className={s.coverTitle}>{t.briefingTitle}</h1>
-              <p className={s.coverText}>{nb(pendingEn(lang, textOf(lang, briefing.headlineKo, briefing.headlineJa, briefing.headlineEn)))}</p>
+              <p className={s.coverText}>
+                <Typewriter text={pendingEn(lang, textOf(lang, briefing.headlineKo, briefing.headlineJa, briefing.headlineEn))} />
+              </p>
             </>
           ) : (
             <>

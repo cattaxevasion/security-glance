@@ -33,12 +33,18 @@ const brand: BrandVariants = {
   160: "#C2FFCD",
 };
 
-export const MONO_STACK = `"JetBrains Mono", "IBM Plex Sans KR", "IBM Plex Sans JP", ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+/**
+ * 고정폭 글꼴. 영문·숫자는 JetBrains Mono, 한글·일본어는 본문과 같은 IBM Plex Sans로 받는다.
+ * 일본어 화면은 JP를 먼저 둔다 (KR을 먼저 두면 한자·기호 일부가 한국어 글꼴 모양으로 그려진다).
+ */
+const monoStack = (cjk: "KR" | "JP") =>
+  `"JetBrains Mono", "IBM Plex Sans ${cjk}", "IBM Plex Sans ${cjk === "KR" ? "JP" : "KR"}", ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
 
 const border = `0 0 0 1px ${LINE.panel}`;
 const floating = `0 0 0 1px ${LINE.strong}, 0 12px 32px rgba(0, 0, 0, 0.8)`;
 
-export function makeTheme(fontFamilyBase: string): Theme {
+export function makeTheme(fontFamilyBase: string, cjk: "KR" | "JP"): Theme {
+  const MONO_STACK = monoStack(cjk);
   return {
     ...createDarkTheme(brand),
     fontFamilyBase,
