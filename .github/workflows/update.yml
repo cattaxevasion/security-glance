@@ -26,6 +26,8 @@ on:
   push:
     branches: [main]
 
+# 액션은 태그가 아니라 커밋 SHA로 고정한다: 태그는 나중에 다른 코드로 옮겨질 수 있고, 수집 잡은 API 키와 저장소 쓰기 권한을 쥐고 30분마다 돈다.
+# 올릴 때는 git ls-remote https://github.com/actions/<이름> 'refs/tags/v*'로 SHA를 찾아 뒤의 버전 주석과 같이 바꾼다
 # 권한은 잡마다 필요한 만큼만 (수집 잡은 외부 피드·HTML을 다루고 npm 패키지 스크립트가 돌므로 배포 권한을 주지 않는다)
 permissions: {}
 
@@ -66,7 +68,7 @@ jobs:
       # 코드가 바뀌었거나(push) 데이터가 바뀌었을 때만 배포
       deploy: ${{ github.event_name == 'push' || steps.collect.outputs.changed == 'true' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           # 토큰을 .git/config에 남기지 않는다 (data 브랜치 push는 아래에서 토큰을 직접 넘긴다)
           persist-credentials: false
@@ -101,7 +103,7 @@ jobs:
           # 덮어쓰기 전 판을 data-prev로 남기는 데 쓴다
           echo "DATA_SHA=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
           cache: npm
@@ -185,7 +187,7 @@ jobs:
       # 토픽 링크 미리보기 이미지: 지난 실행에서 그린 것은 캐시에서 꺼내 쓰고 바뀐 토픽만 새로 그린다
       - name: Restore link preview images
         if: github.event_name == 'push' || steps.collect.outputs.changed == 'true'
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .og-cache
           key: og-v1-${{ github.run_id }}
@@ -198,7 +200,7 @@ jobs:
 
       - name: Save link preview images
         if: steps.og.outputs.drawn > 0
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .og-cache
           key: og-v1-${{ github.run_id }}
@@ -212,7 +214,7 @@ jobs:
           SITE: https://glance.hwaniww.com
           BASE_PATH: /
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name == 'push' || steps.collect.outputs.changed == 'true'
         with:
           path: dist
@@ -230,4 +232,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
