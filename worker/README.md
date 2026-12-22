@@ -12,10 +12,17 @@
 ```bash
 npm install
 npx wrangler login
-npx wrangler kv namespace create SEEN   # 나온 id를 wrangler.jsonc의 KV_ID 자리에
+npx wrangler kv namespace create SEEN   # 나온 id를 wrangler.jsonc의 kv_namespaces id에
 npx wrangler deploy
 npx wrangler secret put GITHUB_TOKEN    # 이 저장소의 Actions: Read and write만 가진 fine-grained 토큰
 ```
+
+## 다시 배포할 때
+
+자동 배포는 없다. `src/`나 아래 파일을 고치면 이 폴더에서 `npx wrangler deploy`를 다시 돌려야 반영된다 (배포할 때 코드에 묶여 들어간다).
+
+- `sources.json` (매체·CERT 소스)
+- `shared/keywords.ts`, `scripts/collect/filter.ts` (키워드 필터)
 
 ## 확인
 

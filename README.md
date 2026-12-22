@@ -61,10 +61,23 @@ npm run check:i18n -- --data    # 화면이 받는 데이터 파일도 검사 (�
   매체 이름의 화면 표기는 `src/i18n.ts`의 `SOURCE_LABELS` (새 매체를 넣을 때 빠지면 검사가 실패한다).
 - 판별식·기계 변환 테스트: `npm test`
 
+### 코드 검사
+
+```bash
+npx astro sync       # 처음 한 번 (타입 검사에 필요한 파일을 만든다)
+npm run check        # 타입 검사
+npm test             # 단위 테스트
+npm run build        # 사이트 빌드 (먼저 npm run data:pull)
+```
+
 ### 개발용 도구 (`scripts/dev/`)
+
+`npx tsx scripts/dev/<파일>`로 실행한다. API 키는 필요 없다.
 
 - `probe-feeds.ts <url...>`: RSS 주소가 파싱되는지 확인
 - `probe-extract.ts`: 소스마다 본문 추출이 되는지 확인
+- `source-report.ts`: 소스별로 추가·제외된 기사 수와 본문을 못 읽은 이유 (먼저 `npm run data:pull`)
+- `check-data.ts`: 수집 데이터 안의 연결이 서로 맞는지 점검 (`npm run data:check`, 먼저 `npm run data:pull`)
 
 ## 토픽 분류와 중요도
 
@@ -75,7 +88,12 @@ npm run check:i18n -- --data    # 화면이 받는 데이터 파일도 검사 (�
 
 ## 소스 추가
 
-`sources.json`에 한 줄 추가한다. `region`은 출처 지역(INTL/JP), `kind`는 news(매체) / vendor(벤더 리서치, 본문을 길게 읽고 ATT&CK·IoC를 뽑음) / cert(CERT·기관), 일반 IT 매체면 `"keywordFilter": true`로 보안 기사만 거른다.
+`sources.json`에 한 줄 추가한다. `region`은 출처 지역(INTL/JP), `kind`는 news(매체) / vendor(벤더 리서치, 본문을 길게 읽고 ATT&CK·IoC를 뽑음) / cert(CERT·기관), 일반 IT 매체면 `"keywordFilter": true`로 보안 기사만 거른다. 본문 전체를 싣는 큰 피드는 `"watchEveryMin": 10`으로 속보 감시 간격을 늘린다.
+
+추가한 뒤에 할 일
+- `npx tsx scripts/dev/probe-feeds.ts <url>`로 피드가 읽히는지 확인한다.
+- 매체 이름에 일본어나 한글이 있으면 `src/i18n.ts`의 `SOURCE_LABELS`에 다른 언어 표기를 넣는다.
+- 매체·CERT 소스면 속보 감시 Worker를 다시 배포한다 ([worker/README.md](worker/README.md)). 벤더 리서치는 Worker가 보지 않으므로 필요 없다.
 
 행사·홍보·인사 기사를 거르는 제목 키워드는 `scripts/collect/filter.ts`, 태그 목록은 `shared/taxonomy.ts`, 화면 번역은 `src/i18n.ts`에 있다.
 
@@ -84,7 +102,15 @@ npm run check:i18n -- --data    # 화면이 받는 데이터 파일도 검사 (�
 1. GitHub에 저장소를 만들고 push
 2. Settings → Secrets and variables → Actions에 `ANTHROPIC_API_KEY` 등록 (워크스페이스에 묶이지 않은 키면 `ANTHROPIC_WORKSPACE_ID`도, 선택: `NVD_API_KEY`)
 3. Settings → Pages → Source를 **GitHub Actions**로 설정
-4. Actions 탭에서 `Collect & Deploy` 워크플로를 수동 실행 (이후 6시간마다 자동, 일본 시간 06:17 실행에서 브리핑 생성)
+4. Actions 탭에서 `Collect & Deploy` 워크플로를 수동 실행
+5. 선택: Cloudflare Worker 배포 — 속보 감시([worker/README.md](worker/README.md)), 방문자 수([visits/README.md](visits/README.md))
+
+이후에는 자동으로 돈다.
+- 30분마다 매체·CERT 피드를 확인한다. 새 기사가 없으면 저장·배포 없이 끝난다.
+- 6시간마다 전체 실행: 취약점, 벤더 리서치, 품질 점검까지 한다.
+- 오늘의 브리핑은 일본 시간 오전 6시가 지난 뒤 첫 실행에서 만든다.
+- 속보 감시 Worker를 켜 두면 새 기사가 나온 지 몇 분 안에 수집기가 돈다.
+- main에 push해도 수집과 배포가 바로 돈다.
 
 ## 구조
 
@@ -99,8 +125,13 @@ public/data/            화면이 읽는 JSON (data 브랜치에서 받음, git 
                         topics-archive-core.json + topics-archive-{ko,ja,en}.json(그 이전 토픽, 화면이 뜬 뒤에 받음)
                         vulns-core.json(KEV·EPSS, 첫 화면) · cves.json(고위험 CVE, 나중에 받음)
                         names-ko.json(일본어 이름의 한국어 읽기) · names-en.json(일본어 이름의 영어 표기)
+                        briefings.json(최근 브리핑 30개) · meta.json(마지막 수집 시각, 출처 상태)
                         news.json·topics.json·vulns.json(수집기 내부용 전체본, 사이트엔 안 올림)
+worker/                 속보 감시 Worker (Cloudflare). 1분마다 피드를 보고 새 기사가 있으면 수집기를 실행시킨다
 visits/                 방문자 수 Worker (Cloudflare). 데스크톱 메뉴 맨 아래 '방문자 · 오늘 · 누적'
+.github/workflows/update.yml  수집 → 검사 → data 브랜치에 저장 → 빌드 → GitHub Pages 배포
+scripts/check-i18n.ts   언어 섞임 검사
+scripts/og/, src/share/ 토픽 링크 미리보기 이미지와 공유 페이지 (이미지는 화면 테마와 따로 자기 색과 Pretendard 글꼴을 쓴다)
 src/pages/t/[id].astro  토픽 공유 페이지 (링크 미리보기에 토픽 제목·요약, 열면 사이트의 그 토픽으로). 일본어는 /ja/t/[id]/, 영어는 /en/t/[id]/
 shared/topic-files.ts   화면용 토픽 파일을 언어별로 나누고 합치기 (수집기·화면·빌드·검사가 같이 씀)
 data/                   내부 상태: state.json(제외·실패·다시 판정 기록), merge-checked.json(토픽 합치기 기록),
