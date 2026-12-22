@@ -88,7 +88,7 @@ npm run build        # 사이트 빌드 (먼저 npm run data:pull)
 
 ## 소스 추가
 
-`sources.json`에 한 줄 추가한다. `region`은 출처 지역(INTL/JP), `kind`는 news(매체) / vendor(벤더 리서치, 본문을 길게 읽고 ATT&CK·IoC를 뽑음) / cert(CERT·기관), 일반 IT 매체면 `"keywordFilter": true`로 보안 기사만 거른다. 본문 전체를 싣는 큰 피드는 `"watchEveryMin": 10`으로 속보 감시 간격을 늘린다.
+`sources.json`에 한 줄 추가한다. `region`은 출처 지역(INTL/JP), `kind`는 news(매체) / vendor(벤더 리서치, 본문을 길게 읽고 ATT&CK·IoC를 뽑음) / cert(CERT·기관), 일반 IT 매체면 `"keywordFilter": true`로 보안 기사만 거른다. 본문 전체를 싣는 큰 피드는 `"watchEveryMin": 10`으로 속보 감시 간격을 늘린다. Cloudflare Worker의 요청을 막는 사이트(BleepingComputer: 403, 오류 1106)는 `"watch": false`로 속보 감시에서만 뺀다.
 
 추가한 뒤에 할 일
 - `npx tsx scripts/dev/probe-feeds.ts <url>`로 피드가 읽히는지 확인한다.

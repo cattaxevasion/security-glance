@@ -21,10 +21,12 @@ interface Source {
   keywordFilter?: boolean;
   /** 몇 분마다 볼지 (기본 1분). 본문 전체를 싣는 큰 블로그 피드는 10분: CPU 시간 대부분이 이런 피드 파싱이다 */
   watchEveryMin?: number;
+  /** false면 여기서는 보지 않는다 (Worker 요청을 막는 사이트). 수집기는 30분마다 그대로 읽는다 */
+  watch?: boolean;
 }
 
 // 벤더 리서치는 급하지 않고 피드가 커서(수백 건) 빼고, 매체·CERT만 본다
-const WATCHED = (sourcesFile.sources as Source[]).filter((s) => s.kind !== "vendor");
+const WATCHED = (sourcesFile.sources as Source[]).filter((s) => s.kind !== "vendor" && s.watch !== false);
 const SLOW = WATCHED.filter((s) => (s.watchEveryMin ?? 1) > 1);
 /** 기억할 기사 수. 감시하는 피드 전체 항목 수보다 넉넉히 커야 같은 기사로 다시 실행하지 않는다 */
 const KEEP = 5000;
