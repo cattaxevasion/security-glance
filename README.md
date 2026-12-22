@@ -2,7 +2,7 @@
 
 일본 · 국제 보안 이슈를 뉴스와 보안 벤더 리서치에서 모아, 같은 사건끼리 묶어 정리(まとめ)하고 매일 아침 브리핑을 만드는 개인 대시보드. 요약은 한국어·일본어·영어. 기획은 [PLAN.md](PLAN.md)에 있다.
 
-사이트: https://cattaxevasion.github.io/security-glance/
+사이트: https://glance.hwaniww.com/ (예전 주소 https://cattaxevasion.github.io/security-glance/ 는 여기로 넘어온다)
 
 ## 로컬 실행
 
@@ -104,6 +104,18 @@ npm run build        # 사이트 빌드 (먼저 npm run data:pull)
 3. Settings → Pages → Source를 **GitHub Actions**로 설정
 4. Actions 탭에서 `Collect & Deploy` 워크플로를 수동 실행
 5. 선택: Cloudflare Worker 배포 — 속보 감시([worker/README.md](worker/README.md)), 방문자 수([visits/README.md](visits/README.md))
+
+### 주소 (커스텀 도메인)
+
+`glance.hwaniww.com`은 Cloudflare DNS의 CNAME(→ `cattaxevasion.github.io`, 프록시 끔)과 Settings → Pages → Custom domain으로 연결한다. Actions로 배포하므로 저장소에 `CNAME` 파일은 필요 없다.
+
+주소를 바꾸면 같이 고칠 곳
+- `.github/workflows/update.yml`의 `SITE`와 `BASE_PATH` (도메인 없이 `<계정>.github.io/<저장소명>/`으로 쓰면 `BASE_PATH`는 `/<저장소명>/`)
+- `src/components/visitors.ts`의 `SITE_ORIGIN`
+- `visits/wrangler.jsonc`의 `ALLOWED_ORIGINS` (고친 뒤 Worker를 다시 배포)
+- `worker/src/index.ts`의 `USER_AGENT` (고친 뒤 Worker를 다시 배포)
+
+### 배포한 뒤
 
 이후에는 자동으로 돈다.
 - 30분마다 매체·CERT 피드를 확인한다. 새 기사가 없으면 저장·배포 없이 끝난다.

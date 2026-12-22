@@ -61,7 +61,7 @@ LLM이 자유롭게 만들지 않고 정해진 목록에서만 고른다.
 
 - 수집: Node 22 + TypeScript (`tsx`), rss-parser, Readability + jsdom, `@anthropic-ai/sdk` 구조화 출력
 - 화면: Astro + React 아일랜드, **Fluent 2** (`@fluentui/react-components`: Nav, OverlayDrawer, Table, Toolbar), 늘 어두운 터미널 테마, 한/日/英 전환
-- 배포: GitHub Actions cron → GitHub Pages
+- 배포: GitHub Actions cron → GitHub Pages (`glance.hwaniww.com`)
 - 속보 감시·방문자 수: Cloudflare Workers
 
 ## 로드맵

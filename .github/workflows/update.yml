@@ -161,8 +161,10 @@ jobs:
         if: github.event_name == 'push' || steps.collect.outputs.changed == 'true'
         run: npm run build
         env:
-          SITE: https://${{ github.repository_owner }}.github.io
-          BASE_PATH: /${{ github.event.repository.name }}/
+          # Settings → Pages의 커스텀 도메인과 같아야 한다. 커스텀 도메인은 저장소 이름 없이 루트에서 서비스되므로
+          # BASE_PATH가 /가 아니면 CSS·스크립트가 404가 된다
+          SITE: https://glance.hwaniww.com
+          BASE_PATH: /
 
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name == 'push' || steps.collect.outputs.changed == 'true'

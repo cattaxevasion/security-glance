@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 
 /** visits Worker 주소. 비어 있으면 세지도 보여주지도 않는다 */
 export const VISITS_URL = "https://security-glance-visits.581520-h.workers.dev";
-const SITE_ORIGIN = "https://cattaxevasion.github.io";
+/** 이 주소에서 열 때만 센다. visits Worker의 ALLOWED_ORIGINS에도 있어야 한다 (없으면 403이라 숫자가 사라진다) */
+const SITE_ORIGIN = "https://glance.hwaniww.com";
 
 export interface Visits {
   today: number;

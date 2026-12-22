@@ -30,7 +30,7 @@ const SLOW = WATCHED.filter((s) => (s.watchEveryMin ?? 1) > 1);
 const KEEP = 5000;
 /** 이보다 오래된 기사는 무시 (피드가 옛 글을 다시 올려도 실행하지 않게). 수집기의 보관 기간보다 짧다 */
 const MAX_AGE_MS = 3 * 86400_000;
-const USER_AGENT = "SecurityGlanceWatch/1.0 (+https://cattaxevasion.github.io/security-glance/)";
+const USER_AGENT = "SecurityGlanceWatch/1.0 (+https://glance.hwaniww.com/)";
 
 interface Item {
   key: string;
