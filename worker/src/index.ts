@@ -1,5 +1,7 @@
 // 속보 감시 (Cloudflare Worker, 1분마다).
 // 매체 피드를 보고 처음 보는 보안 기사가 있으면 GitHub 수집기(update.yml)를 바로 실행시킨다.
+// 새 기사가 없어도 30분마다 한 번은 실행시킨다: 취약점·벤더 리서치·아침 브리핑과 여기서 보지 않는 출처(watch=false)가
+// 이 실행에 기대는데, GitHub의 예약 실행은 자주 빠져 몇 시간씩 비기 때문이다.
 // 요약·AI는 하지 않는다: 처리는 GitHub 수집기 한 곳에서만 해서 언어 검사·토픽 합치기가 한 벌로 유지된다.
 // 확인한 기사는 KV에 짧은 해시로만 기억하고, 새 기사가 있을 때만 쓴다 (무료 플랜 쓰기 한도 하루 1,000번).
 import sourcesFile from "../../sources.json";
@@ -32,6 +34,8 @@ const SLOW = WATCHED.filter((s) => (s.watchEveryMin ?? 1) > 1);
 const KEEP = 5000;
 /** 이보다 오래된 기사는 무시 (피드가 옛 글을 다시 올려도 실행하지 않게). 수집기의 보관 기간보다 짧다 */
 const MAX_AGE_MS = 3 * 86400_000;
+/** 새 기사가 없어도 수집기를 부르는 분. 2분이라 일본 시간 6시가 지나자마자 그날 브리핑이 만들어진다 */
+const HEARTBEAT_MINUTES = [2, 32];
 const USER_AGENT = "SecurityGlanceWatch/1.0 (+https://glance.hwaniww.com/)";
 
 interface Item {
@@ -60,7 +64,13 @@ export default {
       for (const it of r.value) if (!fresh.has(it.key)) fresh.set(it.key, it);
     }
     if (failed.length) console.warn(`피드 실패: ${failed.join(", ")}`);
-    if (!fresh.size) return;
+    if (!fresh.size) {
+      if (!HEARTBEAT_MINUTES.includes(minute % 60)) return;
+      const res = await dispatch(env);
+      if (res.ok) console.log("정기 실행 요청");
+      else console.error(`정기 실행 요청 실패 HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      return;
+    }
 
     // 처음 켤 때는 지금 피드에 있는 기사를 기억만 한다 (전부 새 기사로 보고 실행하지 않게)
     if (seen.length) {

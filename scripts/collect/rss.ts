@@ -40,6 +40,29 @@ function parseDate(raw: string | undefined, source: Source): string {
   return new Date(Math.min(t, now)).toISOString();
 }
 
+const DAY = 86400_000;
+
+/**
+ * 피드가 살아 있는지 본다. 읽기에 성공해도 내용이 멈춘 피드가 있다
+ * (ESET: 2026-11-17부터 한 달 넘게 '정상, 100건'인데 새 글이 없었다. 블로그 주소를 옮기는 중이었다).
+ * 출처마다 글 쓰는 간격이 달라서, 최근 글들의 간격(중앙값)의 6배와 2주 중 긴 쪽을 넘으면 멈춘 것으로 본다.
+ */
+export function feedPace(dates: (string | undefined)[], now = Date.now()): { latestAt?: string; quiet?: boolean } {
+  const times = dates
+    .map((d) => (d ? Date.parse(d) : NaN))
+    .filter((t) => Number.isFinite(t))
+    .sort((a, b) => b - a)
+    .slice(0, 20);
+  if (!times.length) return {};
+  const gaps = times
+    .slice(1)
+    .map((t, i) => times[i] - t)
+    .sort((a, b) => a - b);
+  const usual = gaps[Math.floor(gaps.length / 2)] ?? 0;
+  const latest = Math.min(times[0], now);
+  return { latestAt: new Date(latest).toISOString(), quiet: now - latest > Math.max(14 * DAY, usual * 6) };
+}
+
 export async function fetchFeeds(sources: Source[]): Promise<{ items: RawItem[]; statuses: SourceStatus[] }> {
   const items: RawItem[] = [];
   const statuses: SourceStatus[] = [];
@@ -49,6 +72,8 @@ export async function fetchFeeds(sources: Source[]): Promise<{ items: RawItem[];
       try {
         const xml = await fetchText(source.url, 30000, MAX_FEED_BYTES);
         const feed = await parser.parseString(xml);
+        // 거르기 전의 글 전체로 본다 (우리가 다 제외한 것과 피드가 멈춘 것을 구분)
+        const pace = feedPace(feed.items.map((e) => e.pubDate ?? e.isoDate));
         let count = 0;
         for (const entry of feed.items) {
           const url = entry.link ? normalizeUrl(entry.link) : "";
@@ -59,7 +84,7 @@ export async function fetchFeeds(sources: Source[]): Promise<{ items: RawItem[];
           items.push({ url, title, snippet, publishedAt: parseDate(entry.pubDate ?? entry.isoDate, source), source });
           count++;
         }
-        statuses.push({ id: source.id, name: source.name, region: source.region, ok: true, items: count });
+        statuses.push({ id: source.id, name: source.name, region: source.region, ok: true, items: count, ...pace });
       } catch (e) {
         statuses.push({
           id: source.id,

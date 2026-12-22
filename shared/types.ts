@@ -154,6 +154,10 @@ export interface SourceStatus {
   lastAddedAt?: string;
   /** 최근 7일 동안 추가된 기사 수 */
   added7d?: number;
+  /** 피드에 실린 가장 새 글의 날짜 (우리가 제외한 글도 포함) */
+  latestAt?: string;
+  /** 피드는 읽히는데 평소 간격보다 훨씬 오래 새 글이 없다: 주소가 바뀌었거나 피드 갱신이 멈췄을 수 있다 */
+  quiet?: boolean;
 }
 
 export interface RunStats {

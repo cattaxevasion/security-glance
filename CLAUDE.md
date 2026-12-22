@@ -27,6 +27,7 @@ npm run build          # 화면을 바꿨을 때 (먼저 npm run data:pull)
 - **태그 값(`shared/taxonomy.ts`)은 한국어로 고정된 데이터 키다.** 저장된 데이터, 프롬프트, 화면이 같은 값을 쓴다. 화면에 보이는 이름만 바꾸려면 `src/i18n.ts`의 라벨을 고친다.
 - **`RULES_VERSION`(quality.ts)과 `NAMES_VERSION`(lang-audit.ts)을 올리면** 이미 처리한 기사나 이름을 모델에 다시 묻는다. 판정 기준이나 사전 규칙이 실제로 바뀌었을 때만 올린다.
 - **수집기가 부르는 모델(`SUMMARY_MODEL`, `BRIEFING_MODEL`, `FIX_MODEL`)은 비용을 보고 고른 것이다.** 개발에 쓰는 Claude 모델과는 별개라서, 그쪽이 바뀌어도 따라 바꾸지 않는다.
+- **정기 수집은 속보 감시 Worker가 부른다.** GitHub 예약 실행은 몇 시간씩 빠지는 예비라서, `update.yml`의 cron만 믿고 시간을 맞추지 않는다.
 - **Worker는 자동으로 배포되지 않는다.** 속보 감시 Worker는 `sources.json`, `shared/keywords.ts`, `scripts/collect/filter.ts`를 묶어 배포하므로, 이 파일들을 고치면 다시 배포해야 반영된다. 배포에는 저장소 주인의 Cloudflare 로그인이 필요하다.
 
 ## 관례

@@ -16,10 +16,20 @@ npm run dev          # http://localhost:4321
 
 데이터를 지키는 장치
 - data 브랜치를 받지 못하면(네트워크·GitHub 오류) 빈 상태로 이어 가지 않고 실행을 멈춘다. 브랜치가 아예 없을 때만 빈 상태로 시작한다.
-- 덮어쓰기 직전 판은 **`data-prev`** 브랜치에 남는다. 잘못된 실행이 덮어썼으면 `data-prev`에서 한 단계 되돌릴 수 있다.
+- 받은 데이터에 핵심 파일(`news.json`, `topics.json`, `state.json`)이 빠져 있어도 멈춘다.
+- 덮어쓰기 직전 판은 **`data-prev`** 브랜치에 남는다 (다음 실행이면 덮인다). 그와 별도로 하루 한 번 **`data-backup/날짜`** 브랜치에 남기고 최근 7개를 둔다.
 - 기사 수가 30% 넘게 줄면 저장하지 않고 멈춘다. 의도한 정리라면 `ALLOW_SHRINK=1`로 실행한다.
 - 깨진 데이터 파일은 빈 값으로 읽지 않고 오류로 멈춘다.
 - API 과부하·한도 초과·연결 오류는 기사 실패로 세지 않고 다음 실행에서 그대로 다시 한다. 하루 새 요약은 600건까지.
+
+데이터 되돌리기
+1. Actions → `Collect & Deploy` → `...` → **Disable workflow** (되돌리는 사이 다른 실행이 덮어쓰지 않게). 돌고 있는 실행이 있으면 끝날 때까지 기다린다.
+2. 되돌릴 판을 고른다: `git ls-remote --heads origin 'data*'`
+3. 그 판을 `data`로 올린다 (날짜는 고른 것으로):
+   ```bash
+   git fetch origin data-backup/2026-12-22 && git push -f origin FETCH_HEAD:refs/heads/data
+   ```
+4. 워크플로를 다시 켜고, `full`을 켜서 수동 실행한다.
 
 ### 데이터 수집
 
@@ -118,10 +128,13 @@ npm run build        # 사이트 빌드 (먼저 npm run data:pull)
 ### 배포한 뒤
 
 이후에는 자동으로 돈다.
-- 30분마다 매체·CERT 피드를 확인한다. 새 기사가 없으면 저장·배포 없이 끝난다.
+- 속보 감시 Worker가 30분마다 수집기를 부른다. 새 기사가 없으면 저장·배포 없이 끝난다.
+  GitHub 예약 실행(30분 주기로 적혀 있지만 자주 빠져 실제로는 몇 시간에 한 번)은 Worker가 멈췄을 때의 예비다.
 - 6시간마다 전체 실행: 취약점, 벤더 리서치, 품질 점검까지 한다.
 - 오늘의 브리핑은 일본 시간 오전 6시가 지난 뒤 첫 실행에서 만든다.
-- 속보 감시 Worker를 켜 두면 새 기사가 나온 지 몇 분 안에 수집기가 돈다.
+- 속보 감시 Worker는 새 기사를 찾으면 30분을 기다리지 않고 몇 분 안에 수집기를 부른다.
+- Worker가 3시간 넘게 부르지 않으면 예약 실행의 `watchdog` 잡이 실패하고 GitHub가 알림 메일을 보낸다 (수집·배포는 그대로 돈다).
+- 피드는 읽히는데 평소보다 훨씬 오래 새 글이 없는 출처는 화면 오른쪽 위 수집 상태 표시등이 주황색이 되고, 눌러 보면 어느 출처인지 나온다.
 - main에 push해도 수집과 배포가 바로 돈다.
 
 ## 구조
@@ -139,7 +152,7 @@ public/data/            화면이 읽는 JSON (data 브랜치에서 받음, git 
                         names-ko.json(일본어 이름의 한국어 읽기) · names-en.json(일본어 이름의 영어 표기)
                         briefings.json(최근 브리핑 30개) · meta.json(마지막 수집 시각, 출처 상태)
                         news.json·topics.json·vulns.json(수집기 내부용 전체본, 사이트엔 안 올림)
-worker/                 속보 감시 Worker (Cloudflare). 1분마다 피드를 보고 새 기사가 있으면 수집기를 실행시킨다
+worker/                 속보 감시 Worker (Cloudflare). 1분마다 피드를 보고 새 기사가 있으면 바로, 없어도 30분마다 수집기를 실행시킨다
 visits/                 방문자 수 Worker (Cloudflare). 데스크톱 메뉴 맨 아래 '방문자 · 오늘 · 누적'
 .github/workflows/update.yml  수집 → 검사 → data 브랜치에 저장 → 빌드 → GitHub Pages 배포
 scripts/check-i18n.ts   언어 섞임 검사

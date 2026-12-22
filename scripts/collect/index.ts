@@ -261,6 +261,8 @@ async function runNews(
     return st ? [st] : [];
   });
   for (const s of statuses) console.log(`${s.ok ? "OK  " : "FAIL"} ${s.name.padEnd(22)} ${s.ok ? s.items : s.error}`);
+  for (const s of statuses)
+    if (s.quiet) console.warn(`::warning::${s.name}: 피드는 읽히지만 ${s.latestAt?.slice(0, 10)} 뒤로 새 글이 없습니다 (주소가 바뀌었는지 확인)`);
 
   const known = new Set([
     ...existing.map((n) => n.id),

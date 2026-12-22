@@ -30,9 +30,6 @@ import { LANG_NAMES, REGION_LABELS, STRINGS, type Lang } from "../i18n";
 import { fullDateTime, relativeTime } from "./format";
 import { sourceLabel } from "./text";
 
-/** 이만큼 새 기사가 없으면 수집 상태에서 출처를 경고 색으로 */
-const STALE_SOURCE_MS = 14 * 86400_000;
-
 const useStyles = makeStyles({
   // 터미널 상태 줄: 검은 바 + 고정폭 글꼴. Safari 상단 바 색(theme-color)도 이 바탕색과 맞춰 index.astro에 둔다.
   bar: {
@@ -89,9 +86,10 @@ const useStyles = makeStyles({
   },
   prompt: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightBold },
   right: { display: "flex", alignItems: "center", gap: "2px" },
-  // 수집 상태 표시등 (정상: 초록, 실패한 출처 있음: 빨강)
+  // 수집 상태 표시등 (정상: 초록, 실패한 출처 있음: 빨강, 새 글이 끊긴 출처 있음: 주황)
   led: { width: "8px", height: "8px", borderRadius: "50%", flexShrink: 0, backgroundColor: tokens.colorBrandForeground1 },
   ledBad: { backgroundColor: tokens.colorPaletteRedForeground1 },
+  ledQuiet: { backgroundColor: tokens.colorStatusWarningForeground1 },
   status: { display: "flex", flexDirection: "column", gap: "8px", minWidth: "260px" },
   statusRow: { display: "flex", alignItems: "center", gap: "8px" },
   ok: { color: tokens.colorBrandForeground1, flexShrink: 0 },
@@ -129,6 +127,8 @@ export function AppHeader({
   const s = useStyles();
   const t = STRINGS[lang];
   const failed = meta?.sources.filter((x) => !x.ok) ?? [];
+  // 읽히기는 하는데 새 글이 끊긴 출처. 수집 상태를 열어 보지 않아도 알 수 있게 표시등 색도 바꾼다
+  const quiet = meta?.sources.filter((x) => x.ok && x.quiet) ?? [];
 
   return (
     <header className={s.bar}>
@@ -202,11 +202,12 @@ export function AppHeader({
               <Button
                 appearance="transparent"
                 className={s.onBrand}
-                icon={<span className={mergeClasses(s.led, failed.length > 0 && s.ledBad)} aria-hidden />}
+                icon={<span className={mergeClasses(s.led, quiet.length > 0 && s.ledQuiet, failed.length > 0 && s.ledBad)} aria-hidden />}
                 aria-label={[
                   t.navStatus,
                   t.updated(relativeTime(lang, meta.updatedAt)),
                   failed.length > 0 && t.sourcesFailed(failed.map((x) => sourceLabel(lang, x.name)).join(", ")),
+                  quiet.length > 0 && t.sourcesQuiet(quiet.map((x) => sourceLabel(lang, x.name)).join(", ")),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -226,12 +227,15 @@ export function AppHeader({
                     <Caption1>
                       <span className={s.muted}>{REGION_LABELS[lang][src.region]}</span> {sourceLabel(lang, src.name)}
                       {!src.ok && <span className={s.muted}> · {t.sourceFailed}</span>}
-                      {src.ok && src.lastAddedAt && (
-                        // 피드는 읽히는데 오래 새 기사가 없는 출처는 눈에 띄게 (2주 넘게)
-                        <span className={Date.now() - Date.parse(src.lastAddedAt) > STALE_SOURCE_MS ? s.stale : s.muted}>
-                          {" "}
-                          · {t.lastAdded(relativeTime(lang, src.lastAddedAt))}
-                        </span>
+                      {src.ok && src.quiet && src.latestAt ? (
+                        <span className={s.stale}> · {t.sourceQuiet(relativeTime(lang, src.latestAt))}</span>
+                      ) : (
+                        src.ok && (
+                          <span className={s.muted}>
+                            {" "}
+                            · {src.lastAddedAt ? t.lastAdded(relativeTime(lang, src.lastAddedAt)) : t.neverAdded}
+                          </span>
+                        )
                       )}
                     </Caption1>
                   </div>

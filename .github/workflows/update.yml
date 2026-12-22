@@ -2,7 +2,9 @@ name: Collect & Deploy
 
 on:
   schedule:
-    # 30분마다. 새 기사가 없으면 수집기가 바로 끝내고 저장·배포를 건너뛴다.
+    # 평소에는 속보 감시 Worker가 30분마다(새 기사가 있으면 바로) 부른다. 이 예약은 Worker가 멈췄을 때의 예비다:
+    # GitHub가 예약을 자주 건너뛰어 실제로는 몇 시간에 한 번 돈다 (2026-12에 재 보니 중앙값 7.8시간).
+    # 새 기사가 없으면 수집기가 바로 끝내고 저장·배포를 건너뛴다.
     # 취약점·벤더 리서치는 수집기가 6시간마다만 (전체 실행). 브리핑은 일본 시간 6시 이후 첫 실행
     - cron: "7,37 * * * *"
   workflow_dispatch:
@@ -32,6 +34,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 속보 감시 Worker는 30분마다 꼭 한 번은 이 워크플로를 부른다 (worker/src/index.ts). 그게 끊기면 멈춘 것이다.
+  # GitHub 예약 실행은 밀리거나 빠져서 몇 시간에 한 번만 돌지만, Worker와 따로 움직이므로 여기서 확인한다.
+  # 수집·배포와는 상관없이 이 잡만 실패시킨다: 실행이 실패로 남아 GitHub가 알림 메일을 보낸다
+  watchdog:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Check that the watch Worker is alive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/update.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0].created_at // empty')
+          hours=$(( ($(date +%s) - $(date -d "${last:-1970-01-01}" +%s)) / 3600 ))
+          echo "마지막 Worker 호출: ${last:-없음} (${hours}시간 전)"
+          if [ "$hours" -ge 3 ]; then
+            echo "::error::속보 감시 Worker가 ${hours}시간째 수집기를 부르지 않았습니다. GITHUB_TOKEN 만료와 배포 상태를 확인하세요 (worker/README.md의 '확인')"
+            exit 1
+          fi
+
   collect:
     runs-on: ubuntu-latest
     # 평소 2~6분, 이전 데이터를 한꺼번에 채우는 수동 실행도 15분 안팎. API 호출이 멈춰도 다음 실행을 계속 막지 않게
@@ -69,6 +93,11 @@ jobs:
             sleep $((i * 10))
           done
           git archive FETCH_HEAD public/data data | tar -x
+          # 받은 데이터에 핵심 파일이 빠져 있으면 멈춘다. 수집기는 없는 파일을 '처음 실행'으로 보고 빈 값에서 시작하므로,
+          # 그대로 두면 오류 없이 기사·토픽이 0건으로 저장된다
+          for f in public/data/news.json public/data/topics.json data/state.json; do
+            [ -s "$f" ] || { echo "::error::data 브랜치에 $f 가 없습니다. 데이터를 덮어쓰지 않도록 멈춥니다 (되돌리기: README의 '데이터 되돌리기')"; exit 1; }
+          done
           # 덮어쓰기 전 판을 data-prev로 남기는 데 쓴다
           echo "DATA_SHA=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
 
@@ -117,6 +146,23 @@ jobs:
           # 덮어쓰기 전 판을 data-prev에 남긴다 (잘못된 실행이 덮어써도 한 단계 되돌릴 수 있게)
           if [ -n "${DATA_SHA:-}" ]; then
             git push -q -f "$remote" "${DATA_SHA}:refs/heads/data-prev" || echo "::warning::data-prev 백업 push 실패"
+            # 하루에 한 번(일본 시간) 그날 첫 저장 직전 판을 따로 남기고 최근 7개만 둔다.
+            # data-prev는 다음 실행(10~30분 뒤)이면 덮여서, 잘못된 데이터를 늦게 알아채면 되돌릴 판이 없다
+            today="data-backup/$(TZ=Asia/Tokyo date +%F)"
+            if backups=$(git ls-remote --heads "$remote" 'refs/heads/data-backup/*'); then
+              backups=$(echo "$backups" | sed -n 's#.*refs/heads/##p' | sort)
+              if ! echo "$backups" | grep -qxF "$today"; then
+                if git push -q "$remote" "${DATA_SHA}:refs/heads/$today"; then
+                  for old in $(echo "$backups" | head -n -6); do
+                    git push -q "$remote" --delete "refs/heads/$old" || echo "::warning::오래된 백업 $old 삭제 실패"
+                  done
+                else
+                  echo "::warning::하루 백업 push 실패"
+                fi
+              fi
+            else
+              echo "::warning::하루 백업 목록을 확인하지 못했습니다"
+            fi
           fi
           cd "$store"
           git init -q -b data
