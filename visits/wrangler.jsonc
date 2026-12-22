@@ -10,7 +10,8 @@
   "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "Counter" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Counter"] }],
   "vars": {
-    "ALLOWED_ORIGINS": "https://cattaxevasion.github.io,http://localhost:4321"
+    // github.io는 도메인을 옮기는 동안과 되돌릴 때를 위해 남겨 둔다 (평소에는 새 주소로 넘어간다)
+    "ALLOWED_ORIGINS": "https://glance.hwaniww.com,https://cattaxevasion.github.io,http://localhost:4321"
   },
   "observability": { "enabled": true }
 }
