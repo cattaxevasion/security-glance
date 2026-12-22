@@ -80,6 +80,19 @@ npm test             # 단위 테스트
 npm run build        # 사이트 빌드 (먼저 npm run data:pull)
 ```
 
+패키지를 올리거나 더했으면(`package-lock.json`이 바뀌었으면) 세 폴더(루트, `worker/`, `visits/`)에서 한 번씩 돌린다.
+
+```bash
+npm audit              # 알려진 취약점
+npm audit signatures   # 받은 패키지가 npm 레지스트리가 서명한 그 파일인지
+```
+
+`npm audit`에 남겨 둔 보통 등급 4건(css-what·css-select·svgo·astro)은 Astro가 SVG 파일을 import할 때만 쓰는 svgo 쪽이고, 이 사이트는 SVG를 import하지 않는다. svgo가 css-what 8.1 이상을 쓰는 버전을 내면 올린다. `package.json`의 `overrides`(fflate)는 satori 0.35가 못 박은 0.7.3 대신 같은 0.7 계열의 고친 버전을 쓰게 한 것으로, satori를 올리면 지운다.
+
+### 보안 헤더 (CSP)
+
+GitHub Pages는 응답 헤더를 정할 수 없어 `astro.config.mjs`의 `security.csp`가 페이지마다 `<meta>` CSP를 넣는다. 스크립트는 우리 파일과 해시가 맞는 인라인만 돌고, 요청은 사이트와 방문자 수 Worker로만 나간다. `astro dev`에서는 적용되지 않으므로, 외부 주소(이미지·API·글꼴)를 새로 쓰면 지시문에 더한 뒤 `npm run build && npm run preview`로 열어 콘솔에 차단 오류가 없는지 본다. HSTS, `frame-ancestors`, `nosniff`는 `<meta>`로는 줄 수 없어 빠져 있다.
+
 ### 개발용 도구 (`scripts/dev/`)
 
 `npx tsx scripts/dev/<파일>`로 실행한다. API 키는 필요 없다.
@@ -122,6 +135,7 @@ npm run build        # 사이트 빌드 (먼저 npm run data:pull)
 주소를 바꾸면 같이 고칠 곳
 - `.github/workflows/update.yml`의 `SITE`와 `BASE_PATH` (도메인 없이 `<계정>.github.io/<저장소명>/`으로 쓰면 `BASE_PATH`는 `/<저장소명>/`)
 - `src/components/visitors.ts`의 `SITE_ORIGIN`
+- 방문자 수 Worker 주소가 바뀌면 `visitors.ts`의 `VISITS_URL`과 `astro.config.mjs`의 `connect-src` (둘이 다르면 `npm test`가 실패한다)
 - `visits/wrangler.jsonc`의 `ALLOWED_ORIGINS` (고친 뒤 Worker를 다시 배포)
 - `worker/src/index.ts`의 `USER_AGENT` (고친 뒤 Worker를 다시 배포)
 
