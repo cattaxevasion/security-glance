@@ -83,6 +83,8 @@ export interface Topic {
   importance: number;
   /** 통합 요약을 만들 때의 기사 수. 기사가 늘면 다시 만든다. */
   summarizedCount: number;
+  /** 통합 요약을 만든 방식의 판 (topics.ts의 SYNTH_VERSION). 없으면 처음 방식 */
+  synthVersion?: number;
 }
 
 export interface BriefingItem {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ATTACK_TYPES, IOC_TYPES, NATURES, REGIONS, SECTORS, type Nature } from "../../shared/taxonomy";
 import { hasNonEnglish } from "../../shared/lang";
 import type { Basis, NewsItem } from "../../shared/types";
+import { cvesIn, numbersDisagree, repairCves, tidyJa } from "./facts";
 import type { RawItem } from "./rss";
 
 // 기획 단계에서 정한 저비용 모델. 바꾸려면 SUMMARY_MODEL 환경변수로.
@@ -155,10 +156,10 @@ const SYSTEM_PROMPT = `당신은 보안 뉴스를 한국어·일본어·영어�
 - isSecurity: 사이버보안과 관계없는 기사(일반 IT 제품 소개, 보안과 무관한 소식 등)면 false. 이 경우 나머지 필드는 간단히 채워도 됩니다.
 - titleKo: 원제목을 자연스러운 한국어로 옮긴 것. 한국어 기사면 원제목을 그대로 씁니다.
 - titleJa: 원제목을 자연스러운 일본어로 옮긴 것. 일본어 기사면 원제목을 그대로 씁니다.
-- summaryKo: 한국어 3문장, 각 문장은 100자 이내. (1) 무슨 일이 일어났나 (2) 원인이나 공격 수법 (3) 피해 규모, 현재 상황, 대응. 입력에 없는 사실은 지어내지 말고, 정보가 부족하면 확인된 범위까지만 씁니다. 원문을 문장 단위로 번역해 옮기지 말고 새 문장으로 요약합니다.
+- summaryKo: 한국어 3문장, 각 문장은 100자 이내. 문장은 "~했다", "~한다"로 끝내고 "~했습니다"체는 쓰지 않습니다. (1) 무슨 일이 일어났나 (2) 원인이나 공격 수법 (3) 피해 규모, 현재 상황, 대응. 입력에 없는 사실은 지어내지 말고, 정보가 부족하면 확인된 범위까지만 씁니다. 원문을 문장 단위로 번역해 옮기지 말고 새 문장으로 요약합니다.
 - titleKo와 summaryKo에서 일본어·한자 고유명사(회사, 기관, 학교 이름)는 한국어로 읽을 수 있게 음역하거나 번역하고, 처음 한 번만 괄호로 원문을 붙입니다. 예: "다이이치생명(第一生命保険)". 한국어 문장 안에 가나·한자를 그대로 두지 않습니다. (entities의 orgs는 원문 표기 그대로 둡니다.)
 - 날짜와 연도: 입력의 "게시일"은 기사가 나온 날(일본 시간)입니다. 본문에 연도 없이 월·일만 있으면 게시일을 기준으로 연도를 정합니다 (보통 게시일과 같은 해, 그 날짜가 게시일보다 뒤면 그 전해). 확실하지 않으면 연도를 쓰지 않습니다. 입력에 없는 연도를 지어내지 않고, 세 언어의 연도·날짜·숫자는 서로 같게 씁니다.
-- summaryJa: summaryKo와 같은 내용을 일본어 3문장으로. 일본 보안 뉴스에서 쓰는 자연스러운 용어(例: 脆弱性, 不正アクセス, 情報漏えい, ランサムウェア)와 である調를 씁니다. 한국어를 직역하지 말고 일본어 기사처럼 씁니다.
+- summaryJa: summaryKo와 같은 내용을 일본어 3문장으로. 일본 보안 뉴스에서 쓰는 자연스러운 용어(例: 脆弱性, 不正アクセス, 情報漏えい, ランサムウェア)와 である調를 씁니다. である는 명사 뒤에만 붙이고 동사는 그대로 끝냅니다 (○確認した。 ×確認したである。). 한국어를 직역하지 말고 일본어 기사처럼 씁니다.
 - titleEn: 원제목을 자연스러운 영어로 옮긴 것. 영어 기사면 원제목을 그대로 씁니다.
 - summaryEn: summaryKo와 같은 내용을 영어 3문장으로. 영어권 보안 뉴스의 간결한 기사체와 용어(ransomware, unauthorized access, data breach)를 씁니다. 영어 기사면 원문 문장을 옮겨 쓰지 말고 새 문장으로 요약합니다.
 ${EN_RULES}
@@ -253,7 +254,24 @@ const translated = (xs: string[]) =>
 
 export type SummaryResult = { kind: "item"; item: NewsItem } | { kind: "excluded"; reason: "보안 무관" | "업계 동향" };
 
+/**
+ * 기사 하나를 요약한다. 한 언어만 금액·건수의 자릿수가 다르면 한 번 더 요약해서 맞는 쪽을 쓴다
+ * (어느 언어가 틀렸는지는 요약만 보고 알 수 없다. 드물어서 비용은 거의 늘지 않는다)
+ */
 export async function summarize(raw: RawItem, body: string | null): Promise<SummaryResult> {
+  const first = await summarizeOnce(raw, body);
+  if (first.kind !== "item" || !numbersDisagree(first.item)) return first;
+  try {
+    const second = await summarizeOnce(raw, body);
+    if (second.kind === "item" && !numbersDisagree(second.item)) return second;
+  } catch {
+    // 첫 요약이 있으니 버리지 않는다
+  }
+  console.warn(`     (숫자 확인 필요) 언어마다 수가 다름: ${raw.title.slice(0, 60)}`);
+  return first;
+}
+
+async function summarizeOnce(raw: RawItem, body: string | null): Promise<SummaryResult> {
   const basis: Basis = body ? "본문" : raw.snippet ? "요지" : "제목";
   const content = body ?? raw.snippet;
   const userText = [
@@ -283,6 +301,8 @@ export async function summarize(raw: RawItem, body: string | null): Promise<Summ
   if (!lines(r.summaryKo).length) throw new Error("empty summary");
 
   const regions = uniq(r.regions);
+  const inputCves = cvesIn(userText);
+  const tidy = (s: string) => repairCves(s, inputCves);
   return {
     kind: "item",
     item: {
@@ -300,9 +320,9 @@ export async function summarize(raw: RawItem, body: string | null): Promise<Summ
       publishedAt: raw.publishedAt,
       collectedAt: new Date().toISOString(),
       regions: regions.length ? regions : [raw.source.region],
-      summaryKo: lines(r.summaryKo),
-      summaryJa: lines(r.summaryJa),
-      summaryEn: lines(r.summaryEn),
+      summaryKo: lines(r.summaryKo).map(tidy),
+      summaryJa: lines(r.summaryJa).map(tidy).map(tidyJa),
+      summaryEn: lines(r.summaryEn).map(tidy),
       attackTypes: uniq(r.attackTypes).slice(0, 3),
       sectors: uniq(r.sectors).slice(0, 2),
       nature: r.nature,

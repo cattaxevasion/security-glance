@@ -16,6 +16,8 @@ import { splitTopics, TEXT_LANGS, topicFile } from "../../shared/topic-files";
 import type { ArticleRef, Briefing, Meta, NewsItem, RunStats, Topic, VulnData } from "../../shared/types";
 import { BODY_CHARS, extractArticle } from "./article";
 import { briefingDue, jstDate, maybeBriefing, migrateBriefings } from "./briefing";
+import { findSamePost, followMove, linkDuplicateTopics, splitDuplicates } from "./dedupe";
+import { cvesIn, repairCves, tidyJa } from "./facts";
 import {
   auditArticles,
   auditBriefings,
@@ -31,7 +33,7 @@ import {
   updateNameReadings,
   type FixCount,
 } from "./lang-audit";
-import { RULES_VERSION, rejudgeRegions, rejudgeResearch, resummarizeYears, retryWeakBodies } from "./quality";
+import { RULES_VERSION, rejudgeRegions, rejudgeResearch, resummarizeSuspicious, retryWeakBodies } from "./quality";
 import { keywordExclusion } from "./filter";
 import { fetchFeeds, type RawItem, type Source } from "./rss";
 import { EXCLUDED_NATURE, SummaryRefused, summarize, translateToJa } from "./summarize";
@@ -128,6 +130,8 @@ interface State {
   regionChecked: Record<string, 1>;
   /** 기사 id → 요약 속 연도를 확인함 (quality.ts) */
   yearChecked: Record<string, 1>;
+  /** 기사 id → 언어마다 다른 숫자를 확인함 (quality.ts) */
+  numberChecked: Record<string, 1>;
 }
 
 type LegacyNewsItem = Omit<NewsItem, "sourceRegion" | "regions" | "titleEn" | "summaryEn"> & {
@@ -148,6 +152,7 @@ type LegacyNewsItem = Omit<NewsItem, "sourceRegion" | "regions" | "titleEn" | "s
  * - 영어 필드(2026-10): 영어 매체 기사는 원제목이 곧 영어 제목, 나머지는 빈 값 (채우기 단계가 채운다)
  * - 한국어 요약이 빈 기사 삭제 (모델이 빈 요약을 돌려준 것. 피드에 아직 있으면 새 기사로 다시 요약된다)
  * - 제목에 남은 HTML 문자 참조(&#x5b; 등)를 글자로
+ * - 요약의 잘린 CVE 번호와 「〜したである」를 바로잡기 (facts.ts)
  */
 function migrate(items: LegacyNewsItem[], sources: Source[]): NewsItem[] {
   const dropped = { nature: 0, korea: 0, url: 0, empty: 0 };
@@ -173,6 +178,7 @@ function migrate(items: LegacyNewsItem[], sources: Source[]): NewsItem[] {
     }
     const regions = n.regions.filter((r): r is NewsItem["regions"][number] => r === "INTL" || r === "JP");
     const src = sources.find((s) => s.id === n.sourceId);
+    const cves = [...(n.entities?.cves ?? []), ...cvesIn(n.title)];
     out.push({
       ...n,
       title: decodeEntities(n.title),
@@ -181,10 +187,10 @@ function migrate(items: LegacyNewsItem[], sources: Source[]): NewsItem[] {
       sourceRegion: n.sourceRegion as NewsItem["sourceRegion"],
       sourceKind: n.sourceKind ?? src?.kind ?? "news",
       regions: regions.length ? regions : ["INTL"],
-      summaryKo,
-      summaryJa: n.summaryJa ?? [],
+      summaryKo: summaryKo.map((s) => repairCves(s, cves)),
+      summaryJa: (n.summaryJa ?? []).map((s) => tidyJa(repairCves(s, cves))),
       titleEn: decodeEntities(n.titleEn || (src?.lang === "en" ? n.title : "")),
-      summaryEn: n.summaryEn ?? [],
+      summaryEn: (n.summaryEn ?? []).map((s) => repairCves(s, cves)),
       techniques: n.techniques ?? [],
       iocTypes: n.iocTypes ?? [],
     });
@@ -235,7 +241,7 @@ async function setOutput(key: string, value: string) {
 async function runNews(
   meta: Meta,
   full: boolean,
-): Promise<{ news: NewsItem[]; processed: number; resummarized: Set<string> }> {
+): Promise<{ news: NewsItem[]; processed: number; resummarized: Set<string>; dropped: { item: NewsItem; keep: NewsItem }[] }> {
   const sources = await loadSources();
   let existing = migrate(await readJson<LegacyNewsItem[]>(NEWS_PATH, []), sources);
   const prevCount = existing.length;
@@ -249,6 +255,7 @@ async function runNews(
     daily: saved.daily?.date === today ? saved.daily : { date: today, summarized: 0 },
     regionChecked: saved.regionChecked ?? {},
     yearChecked: saved.yearChecked ?? {},
+    numberChecked: saved.numberChecked ?? {},
   };
   /** 이번 실행에서 다시 요약한 기존 기사 (그 기사가 든 토픽의 통합 요약도 다시 만든다) */
   const resummarized = new Set<string>();
@@ -264,6 +271,15 @@ async function runNews(
   for (const s of statuses)
     if (s.quiet) console.warn(`::warning::${s.name}: 피드는 읽히지만 ${s.latestAt?.slice(0, 10)} 뒤로 새 글이 없습니다 (주소가 바뀌었는지 확인)`);
 
+  // 이미 두 번 들어온 같은 글(출처가 주소를 바꾼 경우)은 먼저 수집한 것만 남긴다
+  const dup = splitDuplicates(existing);
+  existing = dup.kept;
+  for (const { item, keep } of dup.dropped) {
+    state.excluded[item.id] = new Date().toISOString();
+    const moved = await followMove(keep, item.url);
+    console.log(`  =  [중복 기사 정리${moved ? ", 새 주소로" : ""}] ${item.title.slice(0, 60)}`);
+  }
+
   const known = new Set([
     ...existing.map((n) => n.id),
     ...Object.keys(state.excluded),
@@ -278,6 +294,20 @@ async function runNews(
     if (known.has(id) || candidates.has(id)) continue;
     if (Date.parse(item.publishedAt) < cutoff) continue;
     candidates.set(id, item);
+  }
+  // 있는 기사와 같은 글이 다른 주소로 온 것은 요약하지 않는다
+  const fresh: (RawItem & { sourceId: string })[] = [];
+  for (const [id, raw] of candidates) {
+    const post = { ...raw, sourceId: raw.source.id };
+    const old = findSamePost(post, existing);
+    if (!old && !findSamePost(post, fresh)) {
+      fresh.push(post);
+      continue;
+    }
+    state.excluded[id] = new Date().toISOString();
+    candidates.delete(id);
+    const moved = old ? await followMove(old, raw.url) : false;
+    console.log(`  =  [같은 글${moved ? ", 새 주소로" : ""}] ${raw.title.slice(0, 60)}`);
   }
   // 제목만 봐도 행사·홍보·인사 기사인 건 LLM을 부르기 전에 뺀다
   let keywordExcluded = 0;
@@ -396,10 +426,10 @@ async function runNews(
     for (const id of drop) state.excluded[id] = now;
     existing = existing.filter((n) => !drop.has(n.id));
     const regions = await rejudgeRegions(existing, state);
-    const years = await resummarizeYears(existing, sources, state);
+    const years = await resummarizeSuspicious(existing, sources, state);
     for (const id of [...retry.changed, ...years]) resummarized.add(id);
     console.log(
-      `품질 점검: 본문 다시 읽기 성공 ${retry.improved} · 제외 ${drop.size} · 지역에서 일본 뺌 ${regions.size} · 연도 확인해 다시 요약 ${years.size}`,
+      `품질 점검: 본문 다시 읽기 성공 ${retry.improved} · 제외 ${drop.size} · 지역에서 일본 뺌 ${regions.size} · 연도·숫자 확인해 다시 요약 ${years.size}`,
     );
   }
 
@@ -421,6 +451,7 @@ async function runNews(
   for (const id of Object.keys(state.bodyRetries)) if (!alive.has(id)) delete state.bodyRetries[id];
   for (const id of Object.keys(state.regionChecked)) if (!alive.has(id)) delete state.regionChecked[id];
   for (const id of Object.keys(state.yearChecked)) if (!alive.has(id)) delete state.yearChecked[id];
+  for (const id of Object.keys(state.numberChecked)) if (!alive.has(id)) delete state.numberChecked[id];
 
   // 오래된 내부 상태 정리 (피드에서 이미 사라졌을 기사)
   for (const [id, at] of Object.entries(state.excluded)) if (Date.parse(at) < cutoff) delete state.excluded[id];
@@ -435,7 +466,7 @@ async function runNews(
     await writeJson(NEWS_PATH, merged);
     await writeJson(STATE_PATH, state);
   }
-  return { news: merged, processed: queue.length, resummarized };
+  return { news: merged, processed: queue.length, resummarized, dropped: dup.dropped };
 }
 
 async function main() {
@@ -466,7 +497,8 @@ async function main() {
   let news = migrate(await readJson<LegacyNewsItem[]>(NEWS_PATH, []), await loadSources());
   let processed = 0;
   let resummarized = new Set<string>();
-  if (mode !== "vulns") ({ news, processed, resummarized } = await runNews(meta, full));
+  let dropped: { item: NewsItem; keep: NewsItem }[] = [];
+  if (mode !== "vulns") ({ news, processed, resummarized, dropped } = await runNews(meta, full));
 
   // 새 코드로 처음 도는 실행 (push 실행이 다른 실행에 밀려 취소돼도 새 코드가 배포되게)
   const newCode = !!process.env.GITHUB_SHA && run.codeSha !== process.env.GITHUB_SHA;
@@ -534,6 +566,7 @@ async function main() {
 
   // 토픽(まとめ): 기사 묶기, 통합 요약, 중요도
   const prevTopics = await readJson<Topic[]>(TOPICS_PATH, []);
+  linkDuplicateTopics(prevTopics, dropped);
   // 다시 요약한 기사가 든 토픽은 통합 요약도 다시 만든다 (예전 요약의 틀린 연도 등이 남지 않게)
   for (const t of prevTopics) if (t.articleIds.length > 1 && t.articleIds.some((id) => resummarized.has(id))) t.summarizedCount = 0;
   const checkedPairs = new Set(await readJson<string[]>(MERGE_CHECKED_PATH, []));

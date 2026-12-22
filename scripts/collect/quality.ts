@@ -3,11 +3,12 @@
 // 2) 본문을 못 읽고 제목·요지로 요약한 최근 기사는 본문을 다시 읽어 보고, 성공하면 다시 요약한다
 //    (GitHub 서버 IP를 일시적으로 막는 사이트가 있어 한 번의 실패로 포기하지 않는다)
 // 3) 일본 조직 이름이 없는데 지역이 '일본'인 기사는 일본과 직접 관련된 일인지 다시 묻는다 (일본 매체의 해외 제품 공지 등)
-// 4) 요약 속 연도가 의심스러운 기사(제목에 없는 이전 연도, 언어마다 다른 연도)는 게시일을 주고 다시 요약한다
+// 4) 요약 속 연도가 의심스러운 기사(제목에 없는 이전 연도, 언어마다 다른 연도)와 한 언어만 숫자가 다른 기사는 다시 요약한다
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { NewsItem } from "../../shared/types";
 import { BODY_CHARS, extractArticle } from "./article";
+import { numbersDisagree } from "./facts";
 import type { RawItem, Source } from "./rss";
 import { anthropic, MODEL, NATURE_RULES, SummaryRefused, summarize } from "./summarize";
 import { describeError, isTransientApiError, mapLimit } from "./util";
@@ -32,6 +33,8 @@ export interface QualityState {
   regionChecked: Record<string, 1>;
   /** 기사 id → 요약 속 연도를 확인해 다시 요약함(또는 본문을 못 읽어 건너뜀) */
   yearChecked: Record<string, 1>;
+  /** 기사 id → 언어마다 숫자가 달라 다시 요약함(또는 본문을 못 읽어 건너뜀) */
+  numberChecked: Record<string, 1>;
 }
 
 // ── 1) 다시 판정 ──────────────────────────────────────────────────────
@@ -213,7 +216,7 @@ export async function rejudgeRegions(news: NewsItem[], st: QualityState): Promis
   return changed;
 }
 
-// ── 4) 연도 다시 확인 ─────────────────────────────────────────────────
+// ── 4) 연도·숫자 다시 확인 ─────────────────────────────────────────────────
 
 const YEARS_PER_RUN = 80;
 const YEAR = /(?<![\d])20\d{2}(?![\d])/g;
@@ -233,34 +236,40 @@ export function suspiciousYear(n: Pick<NewsItem, "publishedAt" | "title" | "summ
     .some((y) => Number(y) < published && !n.title.includes(y));
 }
 
-/** 연도가 의심스러운 기사를 본문을 다시 읽어 게시일과 함께 다시 요약한다. 바꾼 기사 id를 돌려준다 */
-export async function resummarizeYears(news: NewsItem[], sources: Source[], st: QualityState): Promise<Set<string>> {
-  const targets = news.filter((n) => !st.yearChecked[n.id] && suspiciousYear(n)).slice(0, YEARS_PER_RUN);
+/** 연도나 숫자가 의심스러운 기사를 본문을 다시 읽어 게시일과 함께 다시 요약한다. 바꾼 기사 id를 돌려준다 */
+export async function resummarizeSuspicious(news: NewsItem[], sources: Source[], st: QualityState): Promise<Set<string>> {
+  const targets = news
+    .filter((n) => (!st.yearChecked[n.id] && suspiciousYear(n)) || (!st.numberChecked[n.id] && numbersDisagree(n)))
+    .slice(0, YEARS_PER_RUN);
+  const done = (n: NewsItem) => {
+    st.yearChecked[n.id] = 1;
+    if (numbersDisagree(n)) st.numberChecked[n.id] = 1;
+  };
   const changed = new Set<string>();
   await mapLimit(targets, 3, async (n) => {
     const source = sources.find((s) => s.id === n.sourceId);
     if (!source) {
-      st.yearChecked[n.id] = 1;
+      done(n);
       return;
     }
     const body = await extractArticle(n.url, source.kind === "vendor" ? BODY_CHARS.long : BODY_CHARS.news);
     if (!body) {
-      st.yearChecked[n.id] = 1; // 본문을 못 읽으면 고칠 근거가 없다
+      done(n); // 본문을 못 읽으면 고칠 근거가 없다
       return;
     }
     try {
       const raw: RawItem = { url: n.url, title: n.title, snippet: "", publishedAt: n.publishedAt, source };
       const r = await summarize(raw, body);
-      st.yearChecked[n.id] = 1;
-      if (r.kind === "excluded") return; // 다시 판정은 다른 점검이 한다. 여기서는 연도만
+      done(n);
+      if (r.kind === "excluded") return; // 다시 판정은 다른 점검이 한다. 여기서는 연도와 숫자만
       const before = yearsIn([...n.summaryKo, ...n.summaryJa, ...n.summaryEn]);
       Object.assign(n, { ...r.item, id: n.id, collectedAt: n.collectedAt });
       changed.add(n.id);
       const after = yearsIn([...n.summaryKo, ...n.summaryJa, ...n.summaryEn]);
       if (before !== after) console.log(`  ~  [연도 고침 ${before || "-"} → ${after || "-"}] ${n.title.slice(0, 60)}`);
     } catch (e) {
-      if (!isTransientApiError(e)) st.yearChecked[n.id] = 1;
-      console.warn(`  !  연도 다시 요약 실패: ${n.title.slice(0, 50)} → ${describeError(e)}`);
+      if (!isTransientApiError(e)) done(n);
+      console.warn(`  !  연도·숫자 다시 요약 실패: ${n.title.slice(0, 50)} → ${describeError(e)}`);
     }
   });
   return changed;
