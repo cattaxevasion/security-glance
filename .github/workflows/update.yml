@@ -139,7 +139,7 @@ jobs:
       # 토픽 링크 미리보기 이미지: 지난 실행에서 그린 것은 캐시에서 꺼내 쓰고 바뀐 토픽만 새로 그린다
       - name: Restore link preview images
         if: github.event_name == 'push' || steps.collect.outputs.changed == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .og-cache
           key: og-v1-${{ github.run_id }}
@@ -152,7 +152,7 @@ jobs:
 
       - name: Save link preview images
         if: steps.og.outputs.drawn > 0
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .og-cache
           key: og-v1-${{ github.run_id }}
