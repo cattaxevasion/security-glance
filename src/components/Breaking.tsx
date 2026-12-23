@@ -141,7 +141,6 @@ export function BreakingBar(p: { lang: Lang; topics: Topic[]; onOpen: (id: strin
       onMouseLeave={() => (hold.current = false)}
       onFocus={() => (hold.current = true)}
       onBlur={() => (hold.current = false)}
-      aria-label={`${t.breaking}: ${title}`}
     >
       <span className={s.label}>
         <span className={s.dot} aria-hidden />

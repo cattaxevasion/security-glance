@@ -541,58 +541,59 @@ export function TopicsPage(p: Props) {
               </h2>
               <ul className={s.list}>
                 {g.items.map((n, i) => (
-                  <li
-                    key={n.id}
-                    className={mergeClasses(s.row, n.id === selectedId && s.selected, gi < 3 && m.enter)}
-                    style={gi < 3 ? stagger(i + gi * 4) : undefined}
-                    onMouseEnter={() => setHoverRow(n.id)}
-                    onMouseLeave={() => setHoverRow(null)}
-                    role="button"
-                    tabIndex={0}
-                    aria-current={n.id === selectedId ? "true" : undefined}
-                    onClick={() => p.onSelect(n.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        p.onSelect(n.id);
-                      }
-                    }}
-                  >
-                    <NatureTile nature={n.nature} size={narrow ? 22 : 40} bare={narrow} />
-                    <div className={s.body}>
-                      <div className={s.title}>{nb(title(n))}</div>
-                      {summary(n) && <div className={s.summary}>{nb(summary(n))}</div>}
-                      <div className={s.meta}>
-                        {isFresh(n, p.lastVisit) && <FreshMark lang={lang} />}
-                        {n.importance >= PRIORITY_THRESHOLD && <span className={s.priority}>{t.priority}</span>}
-                        <time dateTime={n.lastUpdated}>
-                          {p.sort === "important" ? shortDate(lang, n.lastUpdated) : timeOfDay(lang, n.lastUpdated)}
-                        </time>
-                        <NatureMark nature={n.nature} lang={lang} className={s.metaNature} />
-                        {p.showRegion && <span>{n.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")}</span>}
-                        {n.sources.length > 1 ? (
-                          <span className={s.metaIcon}>
-                            <SourceAvatars sources={n.sources.map((x) => sourceLabel(lang, x))} />
-                            {t.sourcesCount(n.sources.length)} · {sourcesText(n)}
-                          </span>
-                        ) : (
-                          <span>{sourceLabel(lang, n.sources[0])}</span>
-                        )}
-                        {n.hasVendor && (
-                          <span className={s.metaIcon}>
-                            <DocumentSearchRegular aria-hidden />
-                            {t.hasAnalysis}
-                          </span>
-                        )}
-                        {n.attackTypes.length > 0 && (
-                          <span>{n.attackTypes.map((a) => tagLabel(lang, a)).join(", ")}</span>
-                        )}
+                  <li key={n.id}>
+                    <div
+                      className={mergeClasses(s.row, n.id === selectedId && s.selected, gi < 3 && m.enter)}
+                      style={gi < 3 ? stagger(i + gi * 4) : undefined}
+                      onMouseEnter={() => setHoverRow(n.id)}
+                      onMouseLeave={() => setHoverRow(null)}
+                      role="button"
+                      tabIndex={0}
+                      aria-current={n.id === selectedId ? "true" : undefined}
+                      onClick={() => p.onSelect(n.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          p.onSelect(n.id);
+                        }
+                      }}
+                    >
+                      <NatureTile nature={n.nature} size={narrow ? 22 : 40} bare={narrow} />
+                      <div className={s.body}>
+                        <div className={s.title}>{nb(title(n))}</div>
+                        {summary(n) && <div className={s.summary}>{nb(summary(n))}</div>}
+                        <div className={s.meta}>
+                          {isFresh(n, p.lastVisit) && <FreshMark lang={lang} />}
+                          {n.importance >= PRIORITY_THRESHOLD && <span className={s.priority}>{t.priority}</span>}
+                          <time dateTime={n.lastUpdated}>
+                            {p.sort === "important" ? shortDate(lang, n.lastUpdated) : timeOfDay(lang, n.lastUpdated)}
+                          </time>
+                          <NatureMark nature={n.nature} lang={lang} className={s.metaNature} />
+                          {p.showRegion && <span>{n.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")}</span>}
+                          {n.sources.length > 1 ? (
+                            <span className={s.metaIcon}>
+                              <SourceAvatars sources={n.sources.map((x) => sourceLabel(lang, x))} />
+                              {t.sourcesCount(n.sources.length)} · {sourcesText(n)}
+                            </span>
+                          ) : (
+                            <span>{sourceLabel(lang, n.sources[0])}</span>
+                          )}
+                          {n.hasVendor && (
+                            <span className={s.metaIcon}>
+                              <DocumentSearchRegular aria-hidden />
+                              {t.hasAnalysis}
+                            </span>
+                          )}
+                          {n.attackTypes.length > 0 && (
+                            <span>{n.attackTypes.map((a) => tagLabel(lang, a)).join(", ")}</span>
+                          )}
+                        </div>
                       </div>
+                      <ChevronRightRegular
+                        className={mergeClasses(s.chevron, (hoverRow === n.id || n.id === selectedId) && s.chevronOn)}
+                        aria-hidden
+                      />
                     </div>
-                    <ChevronRightRegular
-                      className={mergeClasses(s.chevron, (hoverRow === n.id || n.id === selectedId) && s.chevronOn)}
-                      aria-hidden
-                    />
                   </li>
                 ))}
               </ul>

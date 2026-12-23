@@ -58,7 +58,8 @@ const useStyles = makeStyles({
     transitionProperty: "background-color",
     transitionDuration: tokens.durationFaster,
     "@media (min-width: 641px)": { gridTemplateColumns: "52px 1fr 20px" },
-    ":last-child": { borderBottom: "none" },
+    // 목록 항목(li) 안의 버튼 칸이라 자기 자신은 늘 :last-child다. 마지막 항목인지는 li로 본다
+    "li:last-child > &": { borderBottom: "none" },
     ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" },
   },
@@ -379,59 +380,61 @@ export function IncidentsPage(p: Props) {
             const d = new Date(x.firstSeen);
             const sel = x.id === p.selectedId;
             return (
-              <li
-                key={x.id}
-                className={mergeClasses(s.row, sel && s.selected, m.enter)}
-                style={stagger(i)}
-                role="button"
-                tabIndex={0}
-                aria-current={sel ? "true" : undefined}
-                onClick={() => p.onSelect(x.id)}
-                onMouseEnter={() => setHoverRow(x.id)}
-                onMouseLeave={() => setHoverRow(null)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    p.onSelect(x.id);
-                  }
-                }}
-              >
-                <span className={s.dateWrap}>
-                  <time className={s.date} dateTime={x.firstSeen} style={{ width: narrow ? 44 : 52 }}>
-                    <span className={s.dateMonth}>{month(d)}</span>
-                    <span className={s.dateDay}>{d.getDate()}</span>
-                  </time>
-                  {isLive(x) && <span className={mergeClasses(s.live, m.pulse)} aria-hidden />}
-                </span>
-                <div className={s.body}>
-                  {namesOf(lang, x.entities.orgs).length > 0 && (
-                    <div className={s.orgs}>
-                      {namesOf(lang, x.entities.orgs).slice(0, 3).join(", ")}
-                    </div>
-                  )}
-                  <div className={s.title}>{nb(title(x))}</div>
-                  {summary(x) && <div className={s.summary}>{nb(summary(x))}</div>}
-                  <div className={s.meta}>
-                    {isFresh(x, p.lastVisit) && <FreshMark lang={lang} />}
-                    {x.importance >= PRIORITY_THRESHOLD && <span className={s.priority}>{t.priority}</span>}
-                    <span>{timeOfDay(lang, x.firstSeen)}</span>
-                    <span>{x.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")}</span>
-                    {x.sectors.length > 0 && <span>{x.sectors.map((v) => tagLabel(lang, v)).join(", ")}</span>}
-                    {x.attackTypes.length > 0 && <span>{x.attackTypes.map((v) => tagLabel(lang, v)).join(", ")}</span>}
-                    {x.sources.length > 1 ? (
-                      <span className={s.metaIcon}>
-                        <SourceAvatars sources={x.sources.map((n) => sourceLabel(lang, n))} />
-                        {t.sourcesCount(x.sources.length)}
-                      </span>
-                    ) : (
-                      <span>{sourceLabel(lang, x.sources[0])}</span>
+              // 버튼 역할을 li에 직접 주면 스크린리더가 목록으로 읽지 못한다
+              <li key={x.id}>
+                <div
+                  className={mergeClasses(s.row, sel && s.selected, m.enter)}
+                  style={stagger(i)}
+                  role="button"
+                  tabIndex={0}
+                  aria-current={sel ? "true" : undefined}
+                  onClick={() => p.onSelect(x.id)}
+                  onMouseEnter={() => setHoverRow(x.id)}
+                  onMouseLeave={() => setHoverRow(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      p.onSelect(x.id);
+                    }
+                  }}
+                >
+                  <span className={s.dateWrap}>
+                    <time className={s.date} dateTime={x.firstSeen} style={{ width: narrow ? 44 : 52 }}>
+                      <span className={s.dateMonth}>{month(d)}</span>
+                      <span className={s.dateDay}>{d.getDate()}</span>
+                    </time>
+                    {isLive(x) && <span className={mergeClasses(s.live, m.pulse)} aria-hidden />}
+                  </span>
+                  <div className={s.body}>
+                    {namesOf(lang, x.entities.orgs).length > 0 && (
+                      <div className={s.orgs}>
+                        {namesOf(lang, x.entities.orgs).slice(0, 3).join(", ")}
+                      </div>
                     )}
+                    <div className={s.title}>{nb(title(x))}</div>
+                    {summary(x) && <div className={s.summary}>{nb(summary(x))}</div>}
+                    <div className={s.meta}>
+                      {isFresh(x, p.lastVisit) && <FreshMark lang={lang} />}
+                      {x.importance >= PRIORITY_THRESHOLD && <span className={s.priority}>{t.priority}</span>}
+                      <span>{timeOfDay(lang, x.firstSeen)}</span>
+                      <span>{x.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")}</span>
+                      {x.sectors.length > 0 && <span>{x.sectors.map((v) => tagLabel(lang, v)).join(", ")}</span>}
+                      {x.attackTypes.length > 0 && <span>{x.attackTypes.map((v) => tagLabel(lang, v)).join(", ")}</span>}
+                      {x.sources.length > 1 ? (
+                        <span className={s.metaIcon}>
+                          <SourceAvatars sources={x.sources.map((n) => sourceLabel(lang, n))} />
+                          {t.sourcesCount(x.sources.length)}
+                        </span>
+                      ) : (
+                        <span>{sourceLabel(lang, x.sources[0])}</span>
+                      )}
+                    </div>
                   </div>
+                  <ChevronRightRegular
+                    className={mergeClasses(s.chevron, (hoverRow === x.id || sel) && s.chevronOn)}
+                    aria-hidden
+                  />
                 </div>
-                <ChevronRightRegular
-                  className={mergeClasses(s.chevron, (hoverRow === x.id || sel) && s.chevronOn)}
-                  aria-hidden
-                />
               </li>
             );
           })}

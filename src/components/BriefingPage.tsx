@@ -366,10 +366,15 @@ export function BriefingPage(p: Props) {
     return { incidents, kev, actors, sinceBriefing };
   }, [topics, p.vulns, lang, b, briefings]);
 
+  // 브리핑 날짜는 일본 시간의 날짜다. 보는 곳의 시간대로 바꾸면 유럽·미주에서 하루 전으로 나온다
   const fmtDate = (d: string) =>
-    new Intl.DateTimeFormat(LOCALE[lang], { year: "numeric", month: "long", day: "numeric", weekday: "long" }).format(
-      new Date(`${d}T00:00:00+09:00`),
-    );
+    new Intl.DateTimeFormat(LOCALE[lang], {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      weekday: "long",
+      timeZone: "Asia/Tokyo",
+    }).format(new Date(`${d}T00:00:00+09:00`));
   const topicTitle = (x: Topic) => titleOf(lang, x);
 
   return (

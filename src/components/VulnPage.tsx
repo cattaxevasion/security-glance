@@ -51,7 +51,8 @@ const useStyles = makeStyles({
     padding: "12px 16px",
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
     cursor: "pointer",
-    ":last-child": { borderBottomWidth: 0 },
+    // 목록 항목(li) 안의 버튼 칸이라 자기 자신은 늘 :last-child다. 마지막 항목인지는 li로 본다
+    "li:last-child > &": { borderBottomWidth: 0 },
     ":active": { backgroundColor: tokens.colorNeutralBackground1Pressed },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" },
   },
@@ -439,90 +440,94 @@ export function VulnPage(p: Props) {
           <ul className={s.mList} aria-label={kind === "kev" ? t.kevTitle : t.cveTitle}>
             {kind === "kev"
               ? kevVisible.map((k) => (
-                  <li key={k.cveID} {...itemProps(k.cveID)}>
-                    <span className={s.mId}>
-                      <Caption1 className={ps.mono} translate="no">
-                      {k.cveID}
-                    </Caption1>
-                      {k.ransomware && (
-                        <Badge size="small" appearance="tint" color="danger">
-                          {t.ransomware}
-                        </Badge>
-                      )}
-                    </span>
-                    <Caption1 className={s.mDate}>{k.dateAdded}</Caption1>
-                    <Caption1 className={s.mVendor}>
-                      {k.vendorProject} · {k.product}
-                    </Caption1>
-                    <span className={s.mWide}>
-                      <VulnName lang={lang} english={k.vulnerabilityName} />
-                    </span>
-                    <span className={s.mMeta}>
-                      <Caption1>
-                        <span className={s.mKey}>{t.colEpss}</span>
-                        <EpssMark epss={k.epss} percentile={k.epssPercentile} tip={t.epssTip} />
+                  <li key={k.cveID}>
+                    <div {...itemProps(k.cveID)}>
+                      <span className={s.mId}>
+                        <Caption1 className={ps.mono} translate="no">
+                        {k.cveID}
                       </Caption1>
-                      <span style={{ display: "inline-flex", alignItems: "baseline" }}>
-                        <Caption1 className={s.mKey}>{t.colDue}</Caption1>
-                        <DueCell lang={lang} date={k.dueDate} />
+                        {k.ransomware && (
+                          <Badge size="small" appearance="tint" color="danger">
+                            {t.ransomware}
+                          </Badge>
+                        )}
                       </span>
-                      {mentions.get(k.cveID) ? (
-                        <span className={s.mNews}>
-                          <Caption1 className={s.mKey}>{t.newsShort}</Caption1>
-                          {newsCell(k.cveID)}
+                      <Caption1 className={s.mDate}>{k.dateAdded}</Caption1>
+                      <Caption1 className={s.mVendor}>
+                        {k.vendorProject} · {k.product}
+                      </Caption1>
+                      <span className={s.mWide}>
+                        <VulnName lang={lang} english={k.vulnerabilityName} />
+                      </span>
+                      <span className={s.mMeta}>
+                        <Caption1>
+                          <span className={s.mKey}>{t.colEpss}</span>
+                          <EpssMark epss={k.epss} percentile={k.epssPercentile} tip={t.epssTip} />
+                        </Caption1>
+                        <span style={{ display: "inline-flex", alignItems: "baseline" }}>
+                          <Caption1 className={s.mKey}>{t.colDue}</Caption1>
+                          <DueCell lang={lang} date={k.dueDate} />
                         </span>
-                      ) : null}
-                    </span>
+                        {mentions.get(k.cveID) ? (
+                          <span className={s.mNews}>
+                            <Caption1 className={s.mKey}>{t.newsShort}</Caption1>
+                            {newsCell(k.cveID)}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
                   </li>
                 ))
               : cveVisible.map((c) => (
-                  <li key={c.id} {...itemProps(c.id)}>
-                    <span className={s.mId}>
-                      <Caption1 className={ps.mono} translate="no">
-                      {c.id}
-                    </Caption1>
-                      {c.inKev && (
-                        <Badge size="small" appearance="filled" color="danger">
-                          KEV
-                        </Badge>
-                      )}
-                    </span>
-                    <Caption1 className={s.mDate}>{c.published.slice(0, 10)}</Caption1>
-                    <span className={s.mWide}>
-                      <span className={s.nameStack}>
-                        {vulnTypeOf(lang, c.description) && (
-                          <span className={s.vulnType}>{vulnTypeOf(lang, c.description)}</span>
+                  <li key={c.id}>
+                    <div {...itemProps(c.id)}>
+                      <span className={s.mId}>
+                        <Caption1 className={ps.mono} translate="no">
+                        {c.id}
+                      </Caption1>
+                        {c.inKev && (
+                          <Badge size="small" appearance="filled" color="danger">
+                            KEV
+                          </Badge>
                         )}
-                        <span className={mergeClasses(s.clamp2, vulnTypeOf(lang, c.description) ? s.vulnEn : undefined)}>
-                          {c.description}
+                      </span>
+                      <Caption1 className={s.mDate}>{c.published.slice(0, 10)}</Caption1>
+                      <span className={s.mWide}>
+                        <span className={s.nameStack}>
+                          {vulnTypeOf(lang, c.description) && (
+                            <span className={s.vulnType}>{vulnTypeOf(lang, c.description)}</span>
+                          )}
+                          <span className={mergeClasses(s.clamp2, vulnTypeOf(lang, c.description) ? s.vulnEn : undefined)}>
+                            {c.description}
+                          </span>
                         </span>
                       </span>
-                    </span>
-                    <span className={s.mMeta}>
-                      {c.cvss != null && (
-                        <span style={{ display: "inline-flex", alignItems: "center" }}>
-                          <Caption1 className={s.mKey}>{t.colCvss}</Caption1>
-                          <Badge
-                            appearance={c.cvss >= 9 ? "filled" : "tint"}
-                            color={c.cvss >= 9 ? "danger" : "warning"}
-                            size="small"
-                            className={c.cvss >= 9 ? s.cvssCritical : undefined}
-                          >
-                            {c.cvss.toFixed(1)}
-                          </Badge>
-                        </span>
-                      )}
-                      <Caption1>
-                        <span className={s.mKey}>{t.colEpss}</span>
-                        <EpssMark epss={c.epss} percentile={c.epssPercentile} tip={t.epssTip} />
-                      </Caption1>
-                      {mentions.get(c.id) ? (
-                        <span className={s.mNews}>
-                          <Caption1 className={s.mKey}>{t.newsShort}</Caption1>
-                          {newsCell(c.id)}
-                        </span>
-                      ) : null}
-                    </span>
+                      <span className={s.mMeta}>
+                        {c.cvss != null && (
+                          <span style={{ display: "inline-flex", alignItems: "center" }}>
+                            <Caption1 className={s.mKey}>{t.colCvss}</Caption1>
+                            <Badge
+                              appearance={c.cvss >= 9 ? "filled" : "tint"}
+                              color={c.cvss >= 9 ? "danger" : "warning"}
+                              size="small"
+                              className={c.cvss >= 9 ? s.cvssCritical : undefined}
+                            >
+                              {c.cvss.toFixed(1)}
+                            </Badge>
+                          </span>
+                        )}
+                        <Caption1>
+                          <span className={s.mKey}>{t.colEpss}</span>
+                          <EpssMark epss={c.epss} percentile={c.epssPercentile} tip={t.epssTip} />
+                        </Caption1>
+                        {mentions.get(c.id) ? (
+                          <span className={s.mNews}>
+                            <Caption1 className={s.mKey}>{t.newsShort}</Caption1>
+                            {newsCell(c.id)}
+                          </span>
+                        ) : null}
+                      </span>
+                    </div>
                   </li>
                 ))}
           </ul>
