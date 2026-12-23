@@ -14,7 +14,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** Fluent 2 기준: 640px 이하에서는 탐색이 오버레이로 바뀐다 */
 export const useNarrow = () => useMediaQuery("(max-width: 640px)");
-export const usePrefersDark = () => useMediaQuery("(prefers-color-scheme: dark)");
 
 /** 브라우저 저장소에 기억하는 불리언 (접힘 상태 같은 개인 설정) */
 export function useStoredFlag(key: string, initial: boolean): [boolean, (v: boolean) => void] {

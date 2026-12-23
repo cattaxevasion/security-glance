@@ -23,7 +23,7 @@ npm run build          # 화면을 바꿨을 때 (먼저 npm run data:pull)
 - **main에 push하면 수집과 배포가 바로 돈다.** 유료 API를 부르고 운영 사이트가 바뀐다.
 - **`npm run collect`는 키가 있으면 유료 API를 부른다.** `--dry`도 저장만 하지 않을 뿐 요약은 한다.
 - **수집 데이터는 `data` 브랜치에 있다.** `public/data/*.json`과 `data/`는 git에서 빠져 있고, `data` 브랜치는 수집할 때마다 통째로 덮어쓰므로 직접 고쳐도 사라진다. 데이터를 바꾸려면 수집기 코드를 고친다.
-- **저장된 데이터는 90일치가 그대로 이어진다.** 필드를 더하거나 바꾸면 예전 형식을 읽을 때 채우는 코드도 같이 고친다: 기사는 `scripts/collect/index.ts`의 `migrate`, 브리핑은 `briefing.ts`의 `migrateBriefings`, 토픽은 `topics.ts`의 `updateTopics` 첫머리.
+- **저장된 데이터는 90일치가 그대로 이어진다.** 필드를 더하거나 바꾸면 예전 형식을 읽을 때 채우는 코드도 같이 고친다: 기사는 `scripts/collect/migrate.ts`의 `migrate`, 브리핑은 `briefing.ts`의 `migrateBriefings`, 토픽은 `topics.ts`의 `updateTopics` 첫머리.
 - **태그 값(`shared/taxonomy.ts`)은 한국어로 고정된 데이터 키다.** 저장된 데이터, 프롬프트, 화면이 같은 값을 쓴다. 화면에 보이는 이름만 바꾸려면 `src/i18n.ts`의 라벨을 고친다.
 - **`RULES_VERSION`(quality.ts)과 `NAMES_VERSION`(lang-audit.ts)을 올리면** 이미 처리한 기사나 이름을 모델에 다시 묻는다. 판정 기준이나 사전 규칙이 실제로 바뀌었을 때만 올린다.
 - **수집기가 부르는 모델(`SUMMARY_MODEL`, `BRIEFING_MODEL`, `FIX_MODEL`)은 비용을 보고 고른 것이다.** 개발에 쓰는 Claude 모델과는 별개라서, 그쪽이 바뀌어도 따라 바꾸지 않는다.

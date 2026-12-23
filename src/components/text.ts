@@ -33,11 +33,6 @@ export function pendingEn(lang: Lang, text: string): string {
   return text || (lang === "en" ? STRINGS.en.enPending : text);
 }
 
-/** 영어 화면에서 이 항목의 영어가 아직 준비 중인가 (제목·요약 둘 중 하나라도 비어 있으면) */
-export function isEnPending(lang: Lang, x: Pick<Bilingual, "titleEn" | "summaryEn">, original?: string): boolean {
-  return lang === "en" && (!titleEnOf(x, original) || !x.summaryEn?.length);
-}
-
 function titleEnOf(x: Pick<Bilingual, "titleEn">, original?: string): string {
   if (x.titleEn) return en(x.titleEn);
   // 영어 제목이 아직 없으면 원제목이 영어일 때만 그것을 쓴다

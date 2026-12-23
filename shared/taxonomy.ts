@@ -5,11 +5,6 @@
 export const REGIONS = ["INTL", "JP"] as const;
 export type Region = (typeof REGIONS)[number];
 
-export const REGION_LABEL: Record<Region, string> = {
-  INTL: "국제",
-  JP: "일본",
-};
-
 export const SOURCE_KINDS = ["news", "vendor", "cert"] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 

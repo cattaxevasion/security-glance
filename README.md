@@ -76,7 +76,7 @@ npm run check:i18n -- --data    # 화면이 받는 데이터 파일도 검사 (�
 ```bash
 npx astro sync       # 처음 한 번 (타입 검사에 필요한 파일을 만든다)
 npm run check        # 타입 검사
-npm test             # 단위 테스트
+npm test             # 단위 테스트 (모델·피드·GitHub 응답은 가짜로 대신한다. 키도 요금도 필요 없다)
 npm run build        # 사이트 빌드 (먼저 npm run data:pull)
 ```
 
@@ -178,6 +178,7 @@ data/                   내부 상태: state.json(제외·실패·다시 판정 
                         usage.json(날짜·작업별 API 토큰과 요금 어림, 90일)
 scripts/collect/quality.ts  품질 점검(전체 실행): 일반 해설·홍보·생활 팁 글 다시 판정, 본문 다시 읽기, 일본 관련 여부 다시 묻기,
                         요약 속 연도가 의심스럽거나 한 언어만 숫자가 다른 기사 다시 요약
+scripts/collect/migrate.ts  저장된 예전 기사를 지금 형식으로 바꾸기 (필드를 더하거나 바꾸면 여기도 고친다)
 scripts/collect/facts.ts    모델 없이 하는 요약 점검: 언어마다 다른 숫자 찾기, 잘린 CVE 번호와 「〜したである」 고치기
 scripts/collect/usage.ts    API 사용량 기록. 실행 기록에도 남고, 하루 어림이 2달러를 넘으면 경고. 모델을 바꾸면 여기 단가도 고친다
 scripts/collect/dedupe.ts   출처가 주소를 바꿔 다시 들어온 같은 글 거르기 (제목이나 주소 끝이 같고 게시일이 이틀 안)
