@@ -72,4 +72,4 @@ export function repairCves(text: string, known: string[]): string {
  * 동사·형용사 뒤에 붙은 である를 뗀다 (確認したである。 → 確認した。). である調로 쓰라는 지시를 모델이 잘못 따른 것.
  * 명사 뒤의 である(狙いである)와 「〜たものである」는 맞는 말이라 그대로 둔다.
  */
-export const tidyJa = (s: string): string => s.replace(/((?:[^なか]た|る|ない))である(?=。|$)/g, "$1");
+export const tidyJa = (s: string): string => s.replace(/((?:[^なか]た|んだ|る|行う|ない))である(?=。|$)/g, "$1");

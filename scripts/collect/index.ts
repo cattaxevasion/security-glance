@@ -135,8 +135,8 @@ interface State {
   regionChecked: Record<string, 1>;
   /** 기사 id → 요약 속 연도를 확인함 (quality.ts) */
   yearChecked: Record<string, 1>;
-  /** 기사 id → 언어마다 다른 숫자를 확인함 (quality.ts) */
-  numberChecked: Record<string, 1>;
+  /** 기사 id → 언어마다 다른 숫자를 확인한 횟수 (quality.ts) */
+  numberChecked: Record<string, number>;
 }
 
 type LegacyNewsItem = Omit<NewsItem, "sourceRegion" | "regions" | "titleEn" | "summaryEn"> & {

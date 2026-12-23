@@ -33,8 +33,8 @@ export interface QualityState {
   regionChecked: Record<string, 1>;
   /** 기사 id → 요약 속 연도를 확인해 다시 요약함(또는 본문을 못 읽어 건너뜀) */
   yearChecked: Record<string, 1>;
-  /** 기사 id → 언어마다 숫자가 달라 다시 요약함(또는 본문을 못 읽어 건너뜀) */
-  numberChecked: Record<string, 1>;
+  /** 기사 id → 언어마다 숫자가 달라 다시 요약한 횟수(본문을 못 읽은 것도 셈) */
+  numberChecked: Record<string, number>;
 }
 
 // ── 1) 다시 판정 ──────────────────────────────────────────────────────
@@ -219,6 +219,8 @@ export async function rejudgeRegions(news: NewsItem[], st: QualityState): Promis
 // ── 4) 연도·숫자 다시 확인 ─────────────────────────────────────────────────
 
 const YEARS_PER_RUN = 80;
+/** 다시 요약해도 숫자가 또 틀릴 수 있어(1,900만 → 190만) 몇 번 더 해 본다 */
+const MAX_NUMBER_TRIES = 3;
 const YEAR = /(?<![\d])20\d{2}(?![\d])/g;
 const yearsIn = (xs: string[]) => [...new Set(xs.join(" ").match(YEAR) ?? [])].sort().join(",");
 
@@ -239,11 +241,11 @@ export function suspiciousYear(n: Pick<NewsItem, "publishedAt" | "title" | "summ
 /** 연도나 숫자가 의심스러운 기사를 본문을 다시 읽어 게시일과 함께 다시 요약한다. 바꾼 기사 id를 돌려준다 */
 export async function resummarizeSuspicious(news: NewsItem[], sources: Source[], st: QualityState): Promise<Set<string>> {
   const targets = news
-    .filter((n) => (!st.yearChecked[n.id] && suspiciousYear(n)) || (!st.numberChecked[n.id] && numbersDisagree(n)))
+    .filter((n) => (!st.yearChecked[n.id] && suspiciousYear(n)) || ((st.numberChecked[n.id] ?? 0) < MAX_NUMBER_TRIES && numbersDisagree(n)))
     .slice(0, YEARS_PER_RUN);
   const done = (n: NewsItem) => {
     st.yearChecked[n.id] = 1;
-    if (numbersDisagree(n)) st.numberChecked[n.id] = 1;
+    if (numbersDisagree(n)) st.numberChecked[n.id] = (st.numberChecked[n.id] ?? 0) + 1;
   };
   const changed = new Set<string>();
   await mapLimit(targets, 3, async (n) => {
