@@ -11,10 +11,11 @@ const BRIEFING_HOUR_JST = 6;
 const CANDIDATES = 8;
 /**
  * 실패하면 같은 실행 안에서 차례로: 생각 토큰이 모자라 잘린 경우 → 더 크게, 그래도 안 되면 더 큰 모델.
- * 세 언어를 쓰므로 첫 단계도 넉넉하게 (두 언어일 때는 8000)
+ * 세 언어를 쓰므로 첫 단계도 넉넉하게. 12000일 때는 8번 중 5번이 잘려서 요금을 두 번 내고 생각을 덜 하는(low) 다음 단계로 만들었다.
+ * 상한은 쓴 만큼만 요금이 나가므로 크게 잡아도 비용이 늘지 않는다
  */
 const LADDER: { model: string; maxTokens: number; effort: Effort }[] = [
-  { model: process.env.BRIEFING_MODEL ?? MODEL, maxTokens: 12000, effort: "medium" },
+  { model: process.env.BRIEFING_MODEL ?? MODEL, maxTokens: 24000, effort: "medium" },
   { model: process.env.BRIEFING_MODEL ?? MODEL, maxTokens: 16000, effort: "low" },
   { model: process.env.FIX_MODEL ?? "claude-sonnet-5-5", maxTokens: 16000, effort: "medium" },
 ];
@@ -147,7 +148,7 @@ export async function maybeBriefing(
   for (const step of LADDER) {
     const label = `${step.model}/${step.maxTokens}`;
     try {
-      const response = await anthropic().messages.parse({
+      const response = await anthropic("브리핑").messages.parse({
         model: step.model,
         max_tokens: step.maxTokens,
         system: PROMPT,

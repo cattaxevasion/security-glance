@@ -227,7 +227,7 @@ async function assignBatch(articles: NewsItem[], candidates: Topic[]): Promise<M
     })),
   };
 
-  const response = await anthropic().messages.parse({
+  const response = await anthropic("토픽 배정").messages.parse({
     model: MODEL,
     max_tokens: 8000,
     system: [{ type: "text", text: ASSIGN_PROMPT, cache_control: { type: "ephemeral" } }],
@@ -293,7 +293,7 @@ async function synthesize(t: Topic, members: NewsItem[], retry = true): Promise<
     byDate.length > SYNTH_MAX_ARTICLES
       ? { allTitles: byDate.map((n) => `${n.publishedAt.slice(5, 10)} ${n.titleKo}`).reverse(), articles }
       : articles;
-  const response = await anthropic().messages.parse({
+  const response = await anthropic("통합 요약").messages.parse({
     model: MODEL,
     max_tokens: 8000,
     system: [{ type: "text", text: SYNTH_PROMPT, cache_control: { type: "ephemeral" } }],
@@ -438,7 +438,7 @@ async function mergePass(topics: Topic[], checked: Set<string>, skip: (t: Topic)
   /** 모델이 실제로 답한 쌍만 '물어봄'으로 기록한다 (답에서 빠진 쌍은 다음 실행에서 다시) */
   const answered = new Set<string>();
   if (ask.length) {
-    const response = await anthropic().messages.parse({
+    const response = await anthropic("토픽 합치기").messages.parse({
       model: MODEL,
       max_tokens: 4000,
       system: MERGE_PROMPT,

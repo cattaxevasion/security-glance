@@ -39,6 +39,7 @@ import { fetchFeeds, type RawItem, type Source } from "./rss";
 import { EXCLUDED_NATURE, SummaryRefused, summarize, translateToJa } from "./summarize";
 import { decodeEntities, describeError, idFor, isTransientApiError, mapLimit, readJson, writeJson } from "./util";
 import { checkedTopicIds, updateTopics } from "./topics";
+import { flushUsage, total, type UsageLog } from "./usage";
 import { collectVulns } from "./vulns";
 
 const NEWS_PATH = "public/data/news.json";
@@ -51,6 +52,10 @@ const CVES_PATH = "public/data/cves.json";
 const META_PATH = "public/data/meta.json";
 /** 지난 전체 실행 시각 (수집기 내부용) */
 const RUN_PATH = "data/run.json";
+/** 날짜·작업별 API 사용량 (usage.ts) */
+const USAGE_PATH = "data/usage.json";
+/** 하루 어림 요금이 이만큼을 넘으면 실행 기록에 경고 (평소 0.3달러 안팎) */
+const DAILY_USD_WARN = 2;
 /** 전체 실행 간격. 30분 주기 실행이 조금 일찍 와도 놓치지 않게 15분 여유 */
 const FULL_EVERY_MS = 6 * 3600_000 - 15 * 60_000;
 /**
@@ -663,6 +668,18 @@ async function main() {
     if (process.env.GITHUB_SHA) run.codeSha = process.env.GITHUB_SHA;
     await writeJson(RUN_PATH, full ? { ...run, fullAt: meta.updatedAt } : run);
   }
+  // 마지막에 적는다: 언어 점검과 브리핑까지 이번 실행의 호출이 모두 들어가게
+  const day = jstDate();
+  const usage = flushUsage(await readJson<UsageLog>(USAGE_PATH, {}), day);
+  for (const [k, u] of Object.entries(usage.run))
+    console.log(
+      `  API ${k}: ${u.calls}번 · 입력 ${u.input} · 캐시 쓰기 ${u.cacheWrite} · 캐시 읽기 ${u.cacheRead} · 출력 ${u.output} · 약 $${u.usd.toFixed(4)}`,
+    );
+  const today = total(usage.log[day] ?? {}).usd;
+  console.log(`API 사용량: 이번 실행 약 $${total(usage.run).usd.toFixed(4)} · 오늘 약 $${today.toFixed(3)}`);
+  if (today > DAILY_USD_WARN)
+    console.warn(`::warning::오늘 API 요금 어림이 $${today.toFixed(2)}로 평소보다 많습니다 (data/usage.json)`);
+  if (!dry) await writeJson(USAGE_PATH, usage.log);
   await setOutput("changed", "true");
 }
 

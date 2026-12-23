@@ -174,10 +174,12 @@ scripts/og/, src/share/ 토픽 링크 미리보기 이미지와 공유 페이지
 src/pages/t/[id].astro  토픽 공유 페이지 (링크 미리보기에 토픽 제목·요약, 열면 사이트의 그 토픽으로). 일본어는 /ja/t/[id]/, 영어는 /en/t/[id]/
 shared/topic-files.ts   화면용 토픽 파일을 언어별로 나누고 합치기 (수집기·화면·빌드·검사가 같이 씀)
 data/                   내부 상태: state.json(제외·실패·다시 판정 기록), merge-checked.json(토픽 합치기 기록),
-                        lang-forced.json(기계 변환한 필드의 원래 글 — 다음 실행에서 모델로 다시 고침)
+                        lang-forced.json(기계 변환한 필드의 원래 글 — 다음 실행에서 모델로 다시 고침),
+                        usage.json(날짜·작업별 API 토큰과 요금 어림, 90일)
 scripts/collect/quality.ts  품질 점검(전체 실행): 일반 해설·홍보·생활 팁 글 다시 판정, 본문 다시 읽기, 일본 관련 여부 다시 묻기,
                         요약 속 연도가 의심스럽거나 한 언어만 숫자가 다른 기사 다시 요약
 scripts/collect/facts.ts    모델 없이 하는 요약 점검: 언어마다 다른 숫자 찾기, 잘린 CVE 번호와 「〜したである」 고치기
+scripts/collect/usage.ts    API 사용량 기록. 실행 기록에도 남고, 하루 어림이 2달러를 넘으면 경고. 모델을 바꾸면 여기 단가도 고친다
 scripts/collect/dedupe.ts   출처가 주소를 바꿔 다시 들어온 같은 글 거르기 (제목이나 주소 끝이 같고 게시일이 이틀 안)
 src/components/         화면 (React + Fluent 컴포넌트): AppHeader, AppNav, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
                         theme.ts(터미널 테마: 늘 어두운 화면, 검정 + 초록 강조 + 경보 빨강, 라벨·숫자는 고정폭 글꼴. 색·모서리·선은 여기서만 바꾼다)
