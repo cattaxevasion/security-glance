@@ -62,7 +62,7 @@ const BriefingSchema = z.object({
 
 const PROMPT = `보안 뉴스 사이트의 "오늘의 브리핑"을 씁니다. 독자는 보안관제(SOC) 직무를 준비하는 학습자이고, 아침에 3분 안에 읽습니다.
 
-입력은 지난 하루 남짓 동안의 토픽 후보이고, 오늘의 순위(rank) 순입니다. 순위에는 사건의 성격, 일본 관련, 악용 여부, 오늘 새로 다룬 매체 수(newSources), 처음 나온 뒤 지난 날수(daysSinceFirst)가 이미 들어 있습니다. 이 중 오늘 꼭 알아야 할 3~5개를 고릅니다.
+입력은 지난 하루 남짓 동안의 토픽 후보이고, 오늘의 순위(rank) 순입니다. 순위에는 사건의 성격, 일본 관련, 악용 여부, 브리핑에서 아직 전하지 않은 보도의 매체 수(newSources), 처음 나온 뒤 지난 날수(daysSinceFirst)가 이미 들어 있습니다. 이 중 오늘 꼭 알아야 할 3~5개를 고릅니다.
 - 위에서부터 고르고, 아래 이유가 있을 때만 건너뜁니다.
 - 비슷한 토픽이 여러 개면 순위가 높은 하나만 고릅니다.
 - 순위는 피해 규모를 모릅니다. 공격이 아닌 실수로 생긴 작은 유출(기기 분실, 잘못 보낸 메일, 공개 문서의 가림 처리 누락)과 피해가 작은 사고는 건너뛰고, 피해가 크거나 널리 쓰이는 제품·서비스가 걸린 토픽을 고릅니다.
@@ -105,6 +105,8 @@ const MIN_FRESH = 3;
 /** 사건 자체의 무게가 절반이 되는 날수 */
 const HALF_LIFE_DAYS = 3;
 const MAX_SOURCES = 5;
+/** 아직 싣지 않은 토픽은 이 기간의 매체를 모아 센다 */
+const UNSEEN_DAYS = 3;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
@@ -113,17 +115,20 @@ export interface Ranked {
   score: number;
   /** 지난 브리핑 뒤에 들어온 기사 (최신 먼저) */
   fresh: NewsItem[];
-  /** 그 기사들의 매체 수 */
+  /** 브리핑에서 아직 전하지 않은 보도의 매체 수 (최근 UNSEEN_DAYS일, 실은 적이 있으면 그 뒤부터) */
   newSources: number;
   ageDays: number;
 }
 
 /**
- * 오늘의 브리핑 순위: 사건의 무게 × 0.5^(처음 나온 뒤 날수 / 3) + 12 × 지난 브리핑 뒤 새로 다룬 매체 수(최대 5).
+ * 오늘의 브리핑 순위: 사건의 무게 × 0.5^(처음 나온 뒤 날수 / 3) + 12 × 아직 전하지 않은 보도의 매체 수(최대 5).
  *
  * 토픽의 importance를 그대로 쓰지 않는 이유: 그 값은 지금까지 다룬 매체를 모두 세므로, 몇 주 된 큰 사건에 후속 기사가
- * 한 건만 붙어도 오늘 터진 사건보다 위에 왔다 (30일치에서 항목의 41%가 일주일 넘은 사건이었다).
- * 무게는 날이 갈수록 옅어지고, 그날의 보도량은 그대로 더하므로 오래된 사건도 다시 크게 움직이면 올라온다.
+ * 한 건만 붙어도 오늘 터진 사건보다 위에 왔다 (75일치를 재현하니 항목의 41%가 일주일 넘은 사건이었다).
+ * 무게는 날이 갈수록 옅어지고, 새 보도량은 그대로 더하므로 오래된 사건도 다시 크게 움직이면 올라온다.
+ *
+ * 매체를 어제 브리핑 뒤로만 세지 않는 이유: 매체가 하루 한두 곳씩 며칠에 걸쳐 다룬 큰 사건은 날마다 5위 밖에 머물다
+ * 끝내 실리지 않았다. 아직 안 실은 토픽은 며칠치를 모아 세되, 어제 뒤로 새 기사가 없으면 0으로 둔다.
  */
 export function rankForBriefing(
   topics: Topic[],
@@ -148,17 +153,21 @@ export function rankForBriefing(
   const kevAfter = (t: Topic, at: number) =>
     !!vulns?.kev.some((k) => t.entities.cves.includes(k.cveID) && Date.parse(k.dateAdded) + DAY > at);
 
-  const briefedAt = new Map<string, number>();
-  for (const b of past.slice(0, REPEAT_LOOKBACK))
-    for (const it of b.items) if (!briefedAt.has(it.topicId)) briefedAt.set(it.topicId, Date.parse(b.generatedAt));
+  /** 최근 브리핑 depth개 안에서 이 토픽을 마지막으로 실은 시각 (없으면 0) */
+  const briefedAt = (t: Topic, depth: number) => {
+    const ids = [t.id, ...(t.aliases ?? [])];
+    const b = past.slice(0, depth).find((x) => x.items.some((it) => ids.includes(it.topicId)));
+    return b ? Date.parse(b.generatedAt) : 0;
+  };
   const repeated = (t: Topic) => {
-    const at = Math.max(0, ...[t.id, ...(t.aliases ?? [])].map((id) => briefedAt.get(id) ?? 0));
+    const at = briefedAt(t, REPEAT_LOOKBACK);
     return at > 0 && sourcesOf(newsAfter(t, at)) < NEW_SOURCES_TO_REPEAT && !kevAfter(t, at);
   };
 
   const rank = (t: Topic): Ranked => {
     const fresh = newsAfter(t, since);
-    const newSources = sourcesOf(fresh);
+    const unseen = Math.max(now - UNSEEN_DAYS * DAY, briefedAt(t, past.length));
+    const newSources = fresh.length ? sourcesOf(newsAfter(t, unseen)) : 0;
     const ageDays = Math.max(0, now - Date.parse(t.firstSeen)) / DAY;
     // KEV에 새로 올랐다면 그것이 오늘의 소식이므로, 그 점수만은 옅어지지 않게 한다
     const kev = kevAfter(t, since) ? KEV_POINTS : 0;

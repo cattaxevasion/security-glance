@@ -65,6 +65,16 @@ test("브리핑 순위: 같은 매체의 여러 기사는 한 곳으로 세고, 
   assert.deepEqual(only.map((r) => r.topic.id), ["오늘"]);
 });
 
+test("브리핑 순위: 며칠에 걸쳐 한두 곳씩 다룬 사건은 안 실은 동안의 매체를 모아 센다", () => {
+  const w = world();
+  w.add("천천히 퍼짐", [["A", 60], ["B", 40], ["C", 5]]);
+  w.add("멈춤", [["A", 60], ["B", 40]]);
+  const n = (prev: unknown[]) => Object.fromEntries(w.rank(prev).map((r) => [r.topic.id, r.newSources]));
+  assert.deepEqual(n([briefed()]), { "천천히 퍼짐": 3, 멈춤: 0 });
+  // 이미 실었으면 그 뒤의 보도만
+  assert.equal(n([briefed(), { date: "2026-12-19", generatedAt: ago(48), items: [{ topicId: "천천히 퍼짐" }] }])["천천히 퍼짐"], 2);
+});
+
 test("브리핑 순위: KEV에 새로 오른 취약점은 점수가 옅어지지 않는다", () => {
   const w = world();
   const cve = (id: string) => ({ nature: "취약점 공지" as const, entities: { cves: [id], actors: [], orgs: [] } });
