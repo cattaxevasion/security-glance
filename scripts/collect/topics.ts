@@ -47,7 +47,7 @@ function mergeTechniques(lists: Technique[][]): Technique[] {
  * JPCERT "Weekly Report:"는 글마다 취약점 하나라 해당하지 않는다. 월례 패치(月例)도 하나의 사건으로 본다.
  */
 const DIGEST_TITLE =
-  /threat intelligence report$|weekly recap|week in review|weekly roundup|threatsday|^in other news\b|\bdigest:|newsletter/i;
+  /threat intelligence report$|weekly recap|week in review|weekly roundup|threatsday|^in other news\b|\bdigest:|newsletter|^\W*recap:/i;
 
 export const isDigest = (n: Pick<NewsItem, "title">): boolean => DIGEST_TITLE.test(n.title.trim());
 
@@ -500,13 +500,23 @@ const NATURE_BASE: Record<Nature, number> = {
 /** 주간 정리 글의 점수: 안에 실린 CVE·지역·랜섬웨어 언급으로 사건처럼 점수가 오르지 않게 낮게 고정 ('주목' 기준 60 아래) */
 const DIGEST_SCORE = 20;
 
+/** 매체 한 곳의 점수. 브리핑 순위(briefing.ts)도 같은 값으로 그날 다룬 매체를 센다 */
+export const SOURCE_POINTS = 12;
+/** 실제 악용이 확인돼 KEV에 오른 취약점의 점수 */
+export const KEV_POINTS = 18;
+
 export function scoreTopic(t: Topic, vulns: VulnData | null): number {
   if (t.digest) return DIGEST_SCORE;
+  // 여러 곳이 다룬 사건일수록 중요
+  return topicWeight(t, vulns) + SOURCE_POINTS * Math.min(t.sources.length - 1, 4);
+}
+
+/** 매체 수를 뺀, 사건 자체의 무게 (성격, 일본 관련, 악용 여부, 공격 유형) */
+export function topicWeight(t: Topic, vulns: VulnData | null): number {
   let s = NATURE_BASE[t.nature] ?? 10;
-  s += 12 * Math.min(t.sources.length - 1, 4); // 여러 곳이 다룬 사건일수록 중요
   if (t.regions.includes("JP")) s += 14; // 일본 집중
   const kev = new Set(vulns?.kev.map((k) => k.cveID) ?? []);
-  if (t.entities.cves.some((c) => kev.has(c))) s += 18;
+  if (t.entities.cves.some((c) => kev.has(c))) s += KEV_POINTS;
   const epss = Math.max(0, ...t.entities.cves.map((c) => vulns?.mentioned[c]?.epss ?? 0));
   if (epss >= 0.1) s += 8;
   if (t.attackTypes.includes("제로데이")) s += 10;

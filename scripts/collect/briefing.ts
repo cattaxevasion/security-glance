@@ -1,14 +1,16 @@
 // 오늘의 브리핑: 일본 시간 아침마다 최근 중요 토픽 3~5개를 짧게 정리한다.
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import type { Briefing, NewsItem, Topic } from "../../shared/types";
+import type { Briefing, NewsItem, Topic, VulnData } from "../../shared/types";
 import { anthropic, EN_RULES, MODEL, SummaryRefused, type Effort } from "./summarize";
+import { KEV_POINTS, SOURCE_POINTS, topicWeight } from "./topics";
 import { describeError } from "./util";
 
 const KEEP = 30;
 /** 이 시각(일본 시간) 이후 첫 수집에서 그날 브리핑을 만든다 */
 const BRIEFING_HOUR_JST = 6;
-const CANDIDATES = 8;
+/** 매체 한 곳이 짧게 전한 작은 유출이 섞이므로, 모델이 그런 토픽을 건너뛰어도 5개를 채울 만큼 준다 */
+const CANDIDATES = 12;
 /**
  * 실패하면 같은 실행 안에서 차례로: 생각 토큰이 모자라 잘린 경우 → 더 크게, 그래도 안 되면 더 큰 모델.
  * 세 언어를 쓰므로 첫 단계도 넉넉하게. 12000일 때는 8번 중 5번이 잘려서 요금을 두 번 내고 생각을 덜 하는(low) 다음 단계로 만들었다.
@@ -60,10 +62,13 @@ const BriefingSchema = z.object({
 
 const PROMPT = `보안 뉴스 사이트의 "오늘의 브리핑"을 씁니다. 독자는 보안관제(SOC) 직무를 준비하는 학습자이고, 아침에 3분 안에 읽습니다.
 
-입력은 지난 하루 남짓 동안의 중요 토픽 후보(중요도 순)입니다. 이 중 오늘 꼭 알아야 할 3~5개를 고릅니다.
-- 실제 침해 사고(インシデント)를 우선합니다. 특히 일본 조직이 관련된 사고, 여러 매체가 다룬 사고.
-- 실제로 악용 중인 취약점(KEV 등록, 제로데이)도 우선합니다.
-- 비슷한 토픽이 여러 개면 하나만 고릅니다.
+입력은 지난 하루 남짓 동안의 토픽 후보이고, 오늘의 순위(rank) 순입니다. 순위에는 사건의 성격, 일본 관련, 악용 여부, 오늘 새로 다룬 매체 수(newSources), 처음 나온 뒤 지난 날수(daysSinceFirst)가 이미 들어 있습니다. 이 중 오늘 꼭 알아야 할 3~5개를 고릅니다.
+- 위에서부터 고르고, 아래 이유가 있을 때만 건너뜁니다.
+- 비슷한 토픽이 여러 개면 순위가 높은 하나만 고릅니다.
+- 순위는 피해 규모를 모릅니다. 공격이 아닌 실수로 생긴 작은 유출(기기 분실, 잘못 보낸 메일, 공개 문서의 가림 처리 누락)과 피해가 작은 사고는 건너뛰고, 피해가 크거나 널리 쓰이는 제품·서비스가 걸린 토픽을 고릅니다.
+- 여러 사건을 모은 정기 보고서와 단순한 제품 출시 소식은 건너뜁니다.
+- 다른 후보가 충분하면, 한 가지 종류(예: 일본 기업의 개인정보 유출)로만 채우지 않습니다.
+- daysSinceFirst가 2 이상이면 이어지는 사건입니다. newArticles(오늘 새로 들어온 기사 제목)를 보고 이번에 새로 나온 내용을 중심으로 씁니다.
 
 필드
 - headlineKo / headlineJa / headlineEn: 오늘의 흐름을 1~2문장으로. (예: "랜섬웨어 피해가 일본 제조업에서 잇따랐고, Ivanti 취약점 악용이 확인됐다.")
@@ -91,56 +96,124 @@ export function briefingDue(prev: Briefing[]): boolean {
   return hour >= BRIEFING_HOUR_JST && !prev.some((b) => b.date === date);
 }
 
-/** 최근 이만큼의 브리핑에 나온 토픽은, 그 뒤에 새 기사가 NEW_ARTICLES_TO_REPEAT건 이상 들어왔을 때만 다시 고른다 */
+/** 최근 이만큼의 브리핑에 나온 토픽은, 그 뒤에 새로 다룬 매체가 NEW_SOURCES_TO_REPEAT곳 이상이거나 KEV에 새로 올랐을 때만 다시 고른다 */
 const REPEAT_LOOKBACK = 2;
-const NEW_ARTICLES_TO_REPEAT = 2;
+const NEW_SOURCES_TO_REPEAT = 2;
+/** 후보로 보는 기간(시간). 어제 자리가 없어 못 실은 토픽도 하루 더 겨룬다. 후보가 MIN_FRESH개보다 적으면 다음 기간으로 넓힌다 */
+const POOL_HOURS = [48, 72];
+const MIN_FRESH = 3;
+/** 사건 자체의 무게가 절반이 되는 날수 */
+const HALF_LIFE_DAYS = 3;
+const MAX_SOURCES = 5;
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+
+export interface Ranked {
+  topic: Topic;
+  score: number;
+  /** 지난 브리핑 뒤에 들어온 기사 (최신 먼저) */
+  fresh: NewsItem[];
+  /** 그 기사들의 매체 수 */
+  newSources: number;
+  ageDays: number;
+}
 
 /**
- * 브리핑 후보에서 최근 브리핑에 이미 나온 토픽을 뺀다 (큰 사건이 며칠씩 중요도 1위라 같은 토픽이 8일 연속 나왔다).
- * 그 뒤로 새 기사가 충분히 들어온 토픽만 다시 후보로. 후보가 3개보다 적어지면 빼지 않는다.
+ * 오늘의 브리핑 순위: 사건의 무게 × 0.5^(처음 나온 뒤 날수 / 3) + 12 × 지난 브리핑 뒤 새로 다룬 매체 수(최대 5).
+ *
+ * 토픽의 importance를 그대로 쓰지 않는 이유: 그 값은 지금까지 다룬 매체를 모두 세므로, 몇 주 된 큰 사건에 후속 기사가
+ * 한 건만 붙어도 오늘 터진 사건보다 위에 왔다 (30일치에서 항목의 41%가 일주일 넘은 사건이었다).
+ * 무게는 날이 갈수록 옅어지고, 그날의 보도량은 그대로 더하므로 오래된 사건도 다시 크게 움직이면 올라온다.
  */
-export function freshCandidates(pool: Topic[], prev: Briefing[], today: string, collectedAt: (id: string) => string): Topic[] {
-  const briefedAt = new Map<string, string>();
-  for (const b of prev.filter((x) => x.date !== today).slice(0, REPEAT_LOOKBACK))
-    for (const it of b.items) if (!briefedAt.has(it.topicId)) briefedAt.set(it.topicId, b.generatedAt);
-  const fresh = pool.filter((t) => {
-    const at = [t.id, ...(t.aliases ?? [])]
-      .map((id) => briefedAt.get(id))
-      .filter((x): x is string => !!x)
-      .sort()
-      .at(-1);
-    if (!at) return true;
-    return t.articleIds.filter((id) => collectedAt(id) > at).length >= NEW_ARTICLES_TO_REPEAT;
-  });
-  return fresh.length >= 3 ? fresh : pool;
+export function rankForBriefing(
+  topics: Topic[],
+  prev: Briefing[],
+  news: Map<string, NewsItem>,
+  vulns: VulnData | null,
+  now: number,
+  today: string,
+): Ranked[] {
+  // 오늘 것을 다시 만들 때(--briefing)도 같은 순위가 나오게 오늘 브리핑은 보지 않는다
+  const past = prev.filter((b) => b.date !== today);
+  const last = past.length ? Date.parse(past[0].generatedAt) : 0;
+  const since = Math.min(now - DAY, Math.max(now - 3 * DAY, last));
+
+  // 매체의 피드가 늦거나 출처를 새로 넣으면 옛 글이 한꺼번에 들어온다. 그런 글은 오늘의 소식으로 세지 않는다
+  const newsAfter = (t: Topic, at: number) =>
+    t.articleIds
+      .map((id) => news.get(id))
+      .filter((n): n is NewsItem => !!n && Date.parse(n.collectedAt) > at && Date.parse(n.publishedAt) > at - 3 * DAY);
+  const sourcesOf = (xs: NewsItem[]) => new Set(xs.map((n) => n.sourceName)).size;
+  // dateAdded는 날짜뿐이라 그날이 끝나는 시각으로 본다
+  const kevAfter = (t: Topic, at: number) =>
+    !!vulns?.kev.some((k) => t.entities.cves.includes(k.cveID) && Date.parse(k.dateAdded) + DAY > at);
+
+  const briefedAt = new Map<string, number>();
+  for (const b of past.slice(0, REPEAT_LOOKBACK))
+    for (const it of b.items) if (!briefedAt.has(it.topicId)) briefedAt.set(it.topicId, Date.parse(b.generatedAt));
+  const repeated = (t: Topic) => {
+    const at = Math.max(0, ...[t.id, ...(t.aliases ?? [])].map((id) => briefedAt.get(id) ?? 0));
+    return at > 0 && sourcesOf(newsAfter(t, at)) < NEW_SOURCES_TO_REPEAT && !kevAfter(t, at);
+  };
+
+  const rank = (t: Topic): Ranked => {
+    const fresh = newsAfter(t, since);
+    const newSources = sourcesOf(fresh);
+    const ageDays = Math.max(0, now - Date.parse(t.firstSeen)) / DAY;
+    // KEV에 새로 올랐다면 그것이 오늘의 소식이므로, 그 점수만은 옅어지지 않게 한다
+    const kev = kevAfter(t, since) ? KEV_POINTS : 0;
+    const score =
+      (topicWeight(t, vulns) - kev) * 0.5 ** (ageDays / HALF_LIFE_DAYS) +
+      kev +
+      SOURCE_POINTS * Math.min(newSources, MAX_SOURCES);
+    return { topic: t, score, fresh, newSources, ageDays };
+  };
+  const byScore = (a: Ranked, b: Ranked) => b.score - a.score || b.topic.lastUpdated.localeCompare(a.topic.lastUpdated);
+
+  let fresh: Topic[] = [];
+  let repeats: Topic[] = [];
+  for (const hours of POOL_HOURS) {
+    const pool = topics.filter((t) => !t.digest && newsAfter(t, now - hours * HOUR).length > 0);
+    repeats = pool.filter(repeated);
+    fresh = pool.filter((t) => !repeated(t));
+    if (fresh.length >= MIN_FRESH) break;
+  }
+  const ranked = fresh.map(rank).sort(byScore);
+  // 그래도 모자라면 이미 실은 토픽으로 모자란 만큼만 채운다
+  const fill = repeats.map(rank).sort(byScore).slice(0, Math.max(0, MIN_FRESH - ranked.length));
+  return [...ranked, ...fill];
 }
 
 export async function maybeBriefing(
   topics: Topic[],
   prev: Briefing[],
   force: boolean,
-  news: NewsItem[] = [],
+  news: NewsItem[],
+  vulns: VulnData | null,
 ): Promise<{ briefings: Briefing[]; made: boolean; note?: string }> {
   const { date } = jstNow();
   if (!force && !briefingDue(prev)) return { briefings: prev, made: false };
 
-  const recent = (hours: number) => topics.filter((t) => Date.parse(t.lastUpdated) >= Date.now() - hours * 3600_000);
-  let pool = recent(36);
-  if (pool.length < 3) pool = recent(72);
-  const collected = new Map(news.map((n) => [n.id, n.collectedAt]));
-  pool = freshCandidates(pool, prev, date, (id) => collected.get(id) ?? "");
-  const candidates = [...pool].sort((a, b) => b.importance - a.importance).slice(0, CANDIDATES);
+  const byId = new Map(news.map((n) => [n.id, n]));
+  const candidates = rankForBriefing(topics, prev, byId, vulns, Date.now(), date).slice(0, CANDIDATES);
   if (candidates.length === 0) return { briefings: prev, made: false };
 
-  const keys = new Map(candidates.map((t, i) => [`T${i + 1}`, t.id]));
-  const payload = candidates.map((t, i) => ({
+  const keys = new Map(candidates.map((c, i) => [`T${i + 1}`, c.topic.id]));
+  const kev = new Set(vulns?.kev.map((k) => k.cveID) ?? []);
+  const payload = candidates.map(({ topic: t, fresh, newSources, ageDays }, i) => ({
     id: `T${i + 1}`,
-    importance: t.importance,
+    rank: i + 1,
     nature: t.nature,
     regions: t.regions,
+    attackTypes: t.attackTypes,
+    inKev: t.entities.cves.some((c) => kev.has(c)),
     sources: t.sources.length,
+    newSources,
+    daysSinceFirst: Math.floor(ageDays),
     title: t.titleKo,
     summary: t.summaryKo,
+    // 갓 나온 토픽은 요약이 곧 새 소식이라 이어지는 사건에만 넣는다
+    ...(ageDays >= 2 ? { newArticles: fresh.slice(0, 3).map((n) => n.titleKo) } : {}),
   }));
 
   // 단계마다 실패 이유를 모아 두고, 끝까지 안 되면 한꺼번에 알린다 (data/run.json에 남는다)
@@ -181,9 +254,16 @@ export async function maybeBriefing(
   throw new Error(reasons.join(" / "));
 }
 
-function toBriefing(r: z.infer<typeof BriefingSchema>, keys: Map<string, string>, date: string): Briefing | null {
+/** 모델은 고르고 쓰기만 하고, 싣는 순서는 순위대로 한다 (같은 입력이면 같은 순서가 나오고, 왜 그 자리인지 점수로 설명된다) */
+export function toBriefing(r: z.infer<typeof BriefingSchema>, keys: Map<string, string>, date: string): Briefing | null {
+  const rankOf = new Map([...keys.keys()].map((k, i) => [k, i]));
+  const seen = new Set<string>();
   const items = r.items
-    .filter((it) => keys.has(it.topic.trim()))
+    .filter((it) => {
+      const k = it.topic.trim();
+      return keys.has(k) && !seen.has(k) && seen.add(k);
+    })
+    .sort((a, b) => rankOf.get(a.topic.trim())! - rankOf.get(b.topic.trim())!)
     .slice(0, 5)
     .map((it) => ({
       topicId: keys.get(it.topic.trim())!,

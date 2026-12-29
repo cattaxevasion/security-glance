@@ -1,9 +1,7 @@
-// 콘텐츠 품질 규칙 테스트: 주간 정리 글 알아보기, 요약 속 연도 의심, 브리핑 반복 방지, HTML 문자 참조.
+// 콘텐츠 품질 규칙 테스트: 주간 정리 글 알아보기, 요약 속 연도 의심, HTML 문자 참조.
 //   npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Briefing, Topic } from "../../shared/types";
-import { freshCandidates } from "../collect/briefing";
 import { suspiciousYear } from "../collect/quality";
 import { isDigest } from "../collect/topics";
 import { decodeEntities } from "../collect/util";
@@ -15,6 +13,7 @@ test("주간 정리 글: 여러 사건을 모은 글만 (JPCERT Weekly Report·�
     "ThreatsDay: AI Secrets Leak, PingCAP Source Theft",
     "In Other News: Tor Exit Relays Hijacked, Banks Spot Rogue AI Agents",
     "AI Threat Landscape Digest: July–August 2026",
+    "⚡ Recap: iPhone 0-Day, Halo2Shell, Coinbase Hack and More",
   ])
     assert.equal(isDigest({ title }), true, title);
   for (const title of [
@@ -43,24 +42,6 @@ test("요약 속 연도: 제목에 없는 이전 연도, 언어마다 다른 연
   assert.equal(suspiciousYear(item("2026-10-28T00:00:00Z", "Breach", "피해 수는 약 3만 명", "約3万人", "about 30,000")), false);
   // 제목에 나온 이전 연도는 정상
   assert.equal(suspiciousYear(item("2026-10-28T00:00:00Z", "2025 breach report", "2025년 사고", "2025年の事故", "2025 incident")), false);
-});
-
-test("브리핑: 최근 브리핑에 나온 토픽은 새 기사가 2건 이상일 때만 다시 후보", () => {
-  const t = (id: string, articleIds: string[]) => ({ id, articleIds }) as unknown as Topic;
-  const prev = [
-    { date: "2026-10-28", generatedAt: "2026-10-27T21:00:00Z", items: [{ topicId: "old" }, { topicId: "grew" }] },
-  ] as unknown as Briefing[];
-  const collected: Record<string, string> = {
-    a1: "2026-10-27T10:00:00Z",
-    a2: "2026-10-28T03:00:00Z", // 브리핑 뒤 1건
-    b1: "2026-10-28T03:00:00Z",
-    b2: "2026-10-28T05:00:00Z", // 브리핑 뒤 2건
-  };
-  const pool = [t("old", ["a1", "a2"]), t("grew", ["b1", "b2"]), t("x", []), t("y", []), t("z", [])];
-  const ids = freshCandidates(pool, prev, "2026-10-29", (id) => collected[id] ?? "").map((x) => x.id);
-  assert.deepEqual(ids, ["grew", "x", "y", "z"]);
-  // 빼면 3개보다 적어지면 빼지 않는다
-  assert.equal(freshCandidates(pool.slice(0, 3), prev, "2026-10-29", (id) => collected[id] ?? "").length, 3);
 });
 
 test("HTML 문자 참조를 글자로", () => {

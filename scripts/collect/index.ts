@@ -549,7 +549,7 @@ async function main() {
         run.briefingAttempts = { date: jstDate(), n: attempts + 1 };
       }
       const { briefings, made, note } = briefingWanted
-        ? await maybeBriefing(topics, prev, forceBriefing, news)
+        ? await maybeBriefing(topics, prev, forceBriefing, news, vulns)
         : { briefings: prev, made: false, note: undefined };
       if (made) {
         console.log(`브리핑 생성: ${briefings[0].date} · ${briefings[0].items.length}건`);
