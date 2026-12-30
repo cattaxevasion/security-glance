@@ -1,218 +1,207 @@
-// 왼쪽 탐색: Fluent 2 Nav (기본 260px, 640px 이하에서는 오버레이)
-// 모양: 터미널 메뉴. 고정폭 글꼴, 선택 항목은 초록 글자 + 앞에 프롬프트(>). 선택되면 속이 찬(Filled) 아이콘으로 바뀐다.
+// 메뉴. 넓은 화면은 상단 띠 아래 가로 한 줄(TopNav), 휴대폰은 '메뉴'를 누르면 옆에서 나오는 서랍(MenuDrawer).
 import {
+  Button,
   NavDivider,
   NavDrawer,
   NavDrawerBody,
   NavDrawerFooter,
+  NavDrawerHeader,
   NavItem,
   NavSectionHeader,
+  Subtitle2,
   makeStyles,
-  mergeClasses,
   tokens,
 } from "@fluentui/react-components";
-import {
-  AlertUrgentFilled,
-  AlertUrgentRegular,
-  BugFilled,
-  BugRegular,
-  bundleIcon,
-  GlobeFilled,
-  GlobeRegular,
-  LayerFilled,
-  LayerRegular,
-  PeopleRegular,
-  ShieldErrorFilled,
-  ShieldErrorRegular,
-  WeatherSunnyFilled,
-  WeatherSunnyRegular,
-} from "@fluentui/react-icons";
+import { DismissRegular } from "@fluentui/react-icons";
+import type { ReactNode } from "react";
 import { LOCALE, REGION_LABELS, STRINGS, type Lang } from "../i18n";
-import { RegionMonogram } from "./marks";
-import { useVisitors } from "./visitors";
+import { PAGE_WIDTH } from "./theme";
 
 export type View = "briefing" | "incidents" | "all" | "INTL" | "JP" | "kev" | "cve";
-export const VIEWS: View[] = ["briefing", "incidents", "all", "INTL", "JP", "kev", "cve"];
+/** 메뉴에 보이는 순서 */
+export const VIEWS: View[] = ["briefing", "incidents", "all", "JP", "INTL", "kev", "cve"];
 
-// 선택되면 속이 찬 아이콘 (NavItem이 선택 상태에서 Filled 쪽을 보여준다)
-const Briefing = bundleIcon(WeatherSunnyFilled, WeatherSunnyRegular);
-const Incidents = bundleIcon(AlertUrgentFilled, AlertUrgentRegular);
-const AllTopics = bundleIcon(LayerFilled, LayerRegular);
-const Intl = bundleIcon(GlobeFilled, GlobeRegular);
-const Kev = bundleIcon(ShieldErrorFilled, ShieldErrorRegular);
-const Cve = bundleIcon(BugFilled, BugRegular);
+const viewName = (lang: Lang, v: View): string => {
+  const t = STRINGS[lang];
+  const names: Record<View, string> = {
+    briefing: t.navBriefing,
+    incidents: t.navIncidents,
+    all: t.navAll,
+    JP: REGION_LABELS[lang].JP,
+    INTL: REGION_LABELS[lang].INTL,
+    kev: t.navKev,
+    cve: t.navCve,
+  };
+  return names[v];
+};
 
 const useStyles = makeStyles({
-  drawer: {
-    height: "100%",
-    backgroundColor: tokens.colorNeutralBackground3,
-    borderRight: `1px solid ${tokens.colorNeutralStroke2}`,
+  // ── 가로 메뉴 ──
+  top: { backgroundColor: tokens.colorNeutralBackground2, borderBottom: `1px solid ${tokens.colorNeutralStroke2}` },
+  topInner: {
+    boxSizing: "border-box",
+    maxWidth: PAGE_WIDTH,
+    margin: "0 auto",
+    padding: "0 32px",
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "0 26px",
   },
-  body: { paddingTop: "12px", paddingLeft: "8px", paddingRight: "8px" },
-  // 터미널 메뉴: 선택 항목은 초록 글자 + 앞에 프롬프트(>)
-  navItem: {
-    backgroundColor: "transparent",
-    borderRadius: tokens.borderRadiusMedium,
-    paddingLeft: "28px",
-    position: "relative",
-    fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground2,
-    ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover, color: tokens.colorNeutralForeground1Hover },
-    "& .fui-NavItem__icon": { width: "16px", height: "16px", fontSize: "16px", color: tokens.colorNeutralForeground4 },
-    '&[aria-current="page"]': {
-      backgroundColor: tokens.colorSubtleBackgroundSelected,
-      color: tokens.colorBrandForeground1,
-      fontWeight: tokens.fontWeightBold,
-    },
-    '&[aria-current="page"] .fui-NavItem__icon': { color: tokens.colorBrandForeground1 },
-    '&[aria-current="page"]::before': {
-      content: '">"',
-      fontFamily: tokens.fontFamilyMonospace,
-      position: "absolute",
-      left: "10px",
-      color: tokens.colorBrandForeground1,
-    },
-    // Fluent의 선택 막대는 쓰지 않는다 (프롬프트가 대신한다)
-    '&[aria-current="page"]::after': { display: "none" },
+  link: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px",
+    minHeight: "48px",
+    fontSize: "17px",
+    lineHeight: "24px",
+    fontWeight: tokens.fontWeightSemibold,
+    whiteSpace: "nowrap",
+    color: tokens.colorBrandForegroundLink,
+    textDecorationLine: "none",
+    ":hover": { color: tokens.colorBrandForegroundLinkHover, boxShadow: `inset 0 -4px 0 ${tokens.colorBrandStroke2}` },
+    ":focus-visible": { outline: `3px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-3px" },
+    '&[aria-current="page"]': { boxShadow: `inset 0 -4px 0 ${tokens.colorBrandStroke1}` },
   },
-  section: {
-    paddingLeft: "10px",
-    color: tokens.colorNeutralForeground4,
-    fontSize: tokens.fontSizeBase100,
-    letterSpacing: "0.04em",
-    "::before": { content: '"# "', fontFamily: tokens.fontFamilyMonospace },
-  },
-  item: { display: "flex", alignItems: "center", width: "100%", gap: "8px" },
   // 지난 방문 이후 새 소식 수
   fresh: {
-    marginLeft: "auto",
     padding: "0 6px",
-    borderRadius: tokens.borderRadiusSmall,
     backgroundColor: tokens.colorBrandBackground2,
     color: tokens.colorBrandForeground2,
     fontSize: tokens.fontSizeBase100,
+    lineHeight: "20px",
     fontWeight: tokens.fontWeightSemibold,
-    lineHeight: "16px",
-    fontFamily: tokens.fontFamilyMonospace,
-  },
-  freshThenCount: { marginLeft: "6px" },
-  count: {
-    marginLeft: "auto",
-    fontFamily: tokens.fontFamilyMonospace,
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase200,
     fontVariantNumeric: "tabular-nums",
   },
-  // 방문자 수 (데스크톱만): 메뉴 맨 아래 한 줄
-  visitors: {
-    display: "flex",
-    // Fluent 기본은 세로 쌓기라 한 줄로 되돌린다
-    flexDirection: "row",
+  // ── 서랍 ──
+  drawer: { backgroundColor: tokens.colorNeutralBackground1 },
+  head: { display: "flex", flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: "8px 8px 4px 18px" },
+  body: { padding: "0 8px" },
+  item: {
+    minHeight: "48px",
     alignItems: "center",
-    columnGap: "8px",
-    padding: "14px 18px 16px",
-    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
-    color: tokens.colorNeutralForeground3,
-    fontSize: tokens.fontSizeBase200,
-    fontVariantNumeric: "tabular-nums",
+    paddingLeft: "14px",
+    fontSize: tokens.fontSizeBase300,
+    backgroundColor: "transparent",
+    ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover },
+    '&[aria-current="page"]': {
+      backgroundColor: tokens.colorSubtleBackgroundSelected,
+      color: tokens.colorBrandForeground2,
+      fontWeight: tokens.fontWeightBold,
+    },
+    // Fluent의 선택 막대는 쓰지 않는다 (바탕색으로 충분하다)
+    '&[aria-current="page"]::after': { display: "none" },
   },
-  visitorsIcon: { fontSize: "16px", flexShrink: 0 },
-  visitorsToday: { marginLeft: "auto" },
-  visitorsDot: { color: tokens.colorNeutralForeground4 },
-  visitorsNum: { fontFamily: tokens.fontFamilyMonospace, color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
+  section: { paddingLeft: "14px", color: tokens.colorNeutralForeground3, fontSize: tokens.fontSizeBase200 },
+  itemRow: { display: "flex", alignItems: "center", width: "100%", gap: "8px" },
+  count: { marginLeft: "auto", color: tokens.colorNeutralForeground3, fontVariantNumeric: "tabular-nums" },
+  foot: { padding: "8px 8px 12px", "& .fui-Button": { width: "100%", maxWidth: "none", minHeight: "44px", justifyContent: "flex-start", textAlign: "left", paddingLeft: "10px" }, borderTop: `1px solid ${tokens.colorNeutralStroke2}` },
 });
 
 interface Props {
   lang: Lang;
   view: View;
   setView: (v: View) => void;
-  open: boolean;
-  overlay: boolean;
-  onClose: () => void;
-  counts: Record<View, number | null>;
   /** 지난 방문 이후 새 소식 수 */
   fresh: Partial<Record<View, number>>;
 }
 
-export function AppNav({ lang, view, setView, open, overlay, onClose, counts, fresh }: Props) {
+function Fresh({ lang, n }: { lang: Lang; n?: number }) {
   const s = useStyles();
-  const item = s.navItem;
-  const t = STRINGS[lang];
-  const regions = REGION_LABELS[lang];
-  const visits = useVisitors();
-
-  const label = (text: string, v: View) => (
-    <span className={s.item}>
-      {text}
-      {!!fresh[v] && (
-        <span className={s.fresh} title={t.newSince(fresh[v]!)}>
-          +{fresh[v]}
-        </span>
-      )}
-      {counts[v] != null && (
-        <span className={fresh[v] ? mergeClasses(s.count, s.freshThenCount) : s.count}>
-          {counts[v]!.toLocaleString(LOCALE[lang])}
-        </span>
-      )}
+  if (!n) return null;
+  return (
+    <span className={s.fresh} title={STRINGS[lang].newSince(n)}>
+      +{n.toLocaleString(LOCALE[lang])}
     </span>
   );
+}
 
+export function TopNav({ lang, view, setView, fresh }: Props) {
+  const s = useStyles();
+  return (
+    <nav className={s.top} aria-label={STRINGS[lang].menu}>
+      <div className={s.topInner}>
+        {VIEWS.map((v) => (
+          <a
+            key={v}
+            className={s.link}
+            href={`?${v === "briefing" ? "" : `view=${v}&`}lang=${lang}`}
+            aria-current={v === view ? "page" : undefined}
+            onClick={(e) => {
+              // 새 탭으로 열기는 그대로 두고, 그냥 클릭은 페이지를 다시 읽지 않고 이동
+              if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+              e.preventDefault();
+              setView(v);
+            }}
+          >
+            {viewName(lang, v)}
+            <Fresh lang={lang} n={fresh[v]} />
+          </a>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+export function MenuDrawer({
+  lang,
+  view,
+  setView,
+  fresh,
+  open,
+  onClose,
+  counts,
+  footer,
+}: Props & {
+  open: boolean;
+  onClose: () => void;
+  counts: Record<View, number | null>;
+  /** 맨 아래 한 줄 (수집 상태) */
+  footer: ReactNode;
+}) {
+  const s = useStyles();
+  const t = STRINGS[lang];
+  const item = (v: View) => (
+    <NavItem className={s.item} value={v}>
+      <span className={s.itemRow}>
+        {viewName(lang, v)}
+        <Fresh lang={lang} n={fresh[v]} />
+        {counts[v] != null && <span className={s.count}>{counts[v]!.toLocaleString(LOCALE[lang])}</span>}
+      </span>
+    </NavItem>
+  );
   return (
     <NavDrawer
       className={s.drawer}
       open={open}
-      type={overlay ? "overlay" : "inline"}
+      type="overlay"
+      position="end"
       onOpenChange={(_, d) => !d.open && onClose()}
       selectedValue={view}
       onNavItemSelect={(_, d) => {
         setView(d.value as View);
-        if (overlay) onClose();
+        onClose();
       }}
     >
+      <NavDrawerHeader className={s.head}>
+        <Subtitle2 as="h2" style={{ margin: 0 }}>
+          {t.menu}
+        </Subtitle2>
+        <Button appearance="subtle" icon={<DismissRegular />} aria-label={t.close} onClick={onClose} />
+      </NavDrawerHeader>
       <NavDrawerBody className={s.body} style={{ overscrollBehavior: "contain" }}>
-        <NavItem className={item} value="briefing" icon={<Briefing />}>
-          {t.navBriefing}
-        </NavItem>
-        <NavItem className={item} value="incidents" icon={<Incidents />}>
-          {label(t.navIncidents, "incidents")}
-        </NavItem>
-
+        {item("briefing")}
+        {item("incidents")}
         <NavDivider />
         <NavSectionHeader className={s.section}>{t.navArticles}</NavSectionHeader>
-        <NavItem className={item} value="all" icon={<AllTopics />}>
-          {label(t.navAll, "all")}
-        </NavItem>
-        <NavItem className={item} value="JP" icon={<RegionMonogram region="JP" filled={view === "JP"} />}>
-          {label(regions.JP, "JP")}
-        </NavItem>
-        <NavItem className={item} value="INTL" icon={<Intl />}>
-          {label(regions.INTL, "INTL")}
-        </NavItem>
-
+        {item("all")}
+        {item("JP")}
+        {item("INTL")}
         <NavDivider />
         <NavSectionHeader className={s.section}>{t.navVulns}</NavSectionHeader>
-        <NavItem className={item} value="kev" icon={<Kev />}>
-          {label(t.navKev, "kev")}
-        </NavItem>
-        <NavItem className={item} value="cve" icon={<Cve />}>
-          {label(t.navCve, "cve")}
-        </NavItem>
+        {item("kev")}
+        {item("cve")}
       </NavDrawerBody>
-      {!overlay && visits && (
-        <NavDrawerFooter className={s.visitors}>
-          <PeopleRegular className={s.visitorsIcon} aria-hidden />
-          <span>{t.visitors}</span>
-          <span className={s.visitorsToday}>
-            {t.visitorsToday} <span className={s.visitorsNum}>{visits.today.toLocaleString(LOCALE[lang])}</span>
-          </span>
-          <span className={s.visitorsDot} aria-hidden>
-            ·
-          </span>
-          <span>
-            {t.visitorsTotal} <span className={s.visitorsNum}>{visits.total.toLocaleString(LOCALE[lang])}</span>
-          </span>
-        </NavDrawerFooter>
-      )}
+      <NavDrawerFooter className={s.foot}>{footer}</NavDrawerFooter>
     </NavDrawer>
   );
 }

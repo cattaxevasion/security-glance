@@ -1,4 +1,4 @@
-// 글자가 한 자씩 찍히는 터미널 타이핑 효과.
+// 글자가 한 자씩 찍히는 타이핑 효과.
 // - 아직 안 찍힌 글자도 투명하게 자리를 차지해서 줄바꿈·높이가 처음부터 끝까지 같다 (화면이 밀리지 않는다)
 // - 글자 자체는 처음부터 문서에 다 있어서 화면 낭독기·검색·복사는 전체 문장을 그대로 읽는다
 // - 같은 글은 한 번만 찍는다 (다른 화면에 다녀와도 다시 찍지 않음). 'prefers-reduced-motion'이면 바로 다 보여준다
@@ -20,7 +20,7 @@ const useStyles = makeStyles({
       position: "absolute",
       left: "3px",
       top: 0,
-      width: "0.5em",
+      width: "2px",
       height: "1em",
       backgroundColor: tokens.colorBrandForeground1,
     },

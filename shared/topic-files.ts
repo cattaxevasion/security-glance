@@ -3,6 +3,7 @@
 //   topics-{recent|archive}-{ko|ja|en}.json   토픽 id → 그 언어의 제목·요약
 // 수집기가 나눠 쓰고, 화면·공유 페이지 빌드·검사 스크립트가 같은 함수로 다시 합친다.
 import type { Topic } from "./types";
+import { victimOf } from "./victim";
 
 export const TEXT_LANGS = ["ko", "ja", "en"] as const;
 export type TextLang = (typeof TEXT_LANGS)[number];
@@ -28,7 +29,9 @@ export function splitTopics(topics: Topic[]): { core: TopicCore[]; texts: Record
     const { titleKo: _a, titleJa: _b, titleEn: _c, summaryKo: _d, summaryJa: _e, summaryEn: _f, ...rest } = t;
     for (const l of TEXT_LANGS)
       texts[l][t.id] = { title: t[FIELDS[l].title] ?? "", summary: t[FIELDS[l].summary] ?? [] };
-    return rest;
+    // 세 언어의 제목이 다 있는 여기서만 정할 수 있다 (화면은 한 언어의 제목만 받는다)
+    const victim = victimOf(t);
+    return victim ? { ...rest, victim } : rest;
   });
   return { core, texts };
 }

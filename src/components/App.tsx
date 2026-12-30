@@ -1,4 +1,4 @@
-// 앱 셸: 상단 앱 바 + 왼쪽 탐색 + 본문 + 오른쪽 상세 패널 (Microsoft Defender 포털 구조)
+// 앱 셸: 상단 띠 + 가로 메뉴(휴대폰은 서랍) + 가운데 본문 + 오른쪽 상세 패널
 import {
   FluentProvider,
   Button,
@@ -30,25 +30,23 @@ import "@fontsource/ibm-plex-sans-kr/700.css";
 import "@fontsource/ibm-plex-sans-jp/400.css";
 import "@fontsource/ibm-plex-sans-jp/600.css";
 import "@fontsource/ibm-plex-sans-jp/700.css";
-import "@fontsource/jetbrains-mono/latin-400.css";
-import "@fontsource/jetbrains-mono/latin-700.css";
-import "@fontsource/jetbrains-mono/latin-ext-400.css";
-import "@fontsource/jetbrains-mono/latin-ext-700.css";
 import type { Region } from "../../shared/taxonomy";
 import { joinTopics, topicFile, type TopicCore, type TopicPart, type TopicTexts } from "../../shared/topic-files";
 import type { ArticleRef, Briefing, CveEntry, Meta, VulnData } from "../../shared/types";
-import { FONT_STACK, REGION_LABELS, STRINGS, detectLang, saveLang, type Lang } from "../i18n";
+import { FONT_STACK, LOCALE, REGION_LABELS, STRINGS, detectLang, saveLang, type Lang } from "../i18n";
 import { AppHeader } from "./AppHeader";
-import { AppNav, VIEWS, type View } from "./AppNav";
+import { MenuDrawer, TopNav, VIEWS, type View } from "./AppNav";
+import { CollectStatus } from "./CollectStatus";
 import { DetailPanel, type Selection } from "./DetailPanel";
 import { useNarrow } from "./hooks";
-import { makeTheme } from "./theme";
+import { makeTheme, PAGE_WIDTH } from "./theme";
 import { BriefingPage } from "./BriefingPage";
 import { dayStart, relativeTime } from "./format";
 import { setNameEnglish, setNameReadings, sourceLabel } from "./text";
 import { useMotion } from "./motion";
 import { DEFAULT_FILTERS, TopicsPage, type NewsFilters, type SortMode } from "./TopicsPage";
 import { isFresh, useLastVisit } from "./visit";
+import { useVisitors } from "./visitors";
 
 // 첫 화면(브리핑)에 필요 없는 화면은 열 때 받는다
 const IncidentsPage = lazy(() => import("./IncidentsPage").then((m) => ({ default: m.IncidentsPage })));
@@ -64,9 +62,20 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     color: tokens.colorNeutralForeground1,
   },
-  body: { flex: 1, minHeight: 0, display: "flex" },
-  // 본문은 한 단계 어두운 캔버스, 내용은 그 위의 흰 카드 (Microsoft 365의 층 구조)
-  main: { flex: 1, minWidth: 0, overflowY: "auto", backgroundColor: tokens.colorNeutralBackground3, ":focus": { outline: "none" } },
+  // 상단 띠만 고정하고, 가로 메뉴부터 아래는 함께 스크롤한다 (읽는 자리를 넓게)
+  scroll: { flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column" },
+  main: { flexGrow: 1, ":focus": { outline: "none" } },
+  // 방문자 수 (데스크톱만): 맨 아래 한 줄
+  visitors: {
+    boxSizing: "border-box",
+    width: "100%",
+    maxWidth: PAGE_WIDTH,
+    margin: "0 auto",
+    padding: "0 32px 28px",
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground3,
+    fontVariantNumeric: "tabular-nums",
+  },
   skip: {
     position: "absolute",
     top: "-100px",
@@ -80,12 +89,12 @@ const useStyles = makeStyles({
     ":focus": { top: "8px" },
   },
   center: { display: "flex", justifyContent: "center", padding: "96px 0" },
-  skeleton: { display: "flex", flexDirection: "column", gap: "12px", padding: "32px", maxWidth: "1280px" },
+  skeleton: { display: "flex", flexDirection: "column", gap: "12px", padding: "32px", boxSizing: "border-box", width: "100%", maxWidth: PAGE_WIDTH, margin: "0 auto" },
   skTitle: { width: "220px", height: "32px", marginBottom: "16px" },
   skRow: { display: "grid", gridTemplateColumns: "48px 1fr", gap: "16px", padding: "12px 0" },
   skLines: { display: "flex", flexDirection: "column", gap: "8px" },
   toastIcon: { color: tokens.colorPaletteGreenForeground1 },
-  bar: { margin: "16px 32px 0" },
+  bar: { boxSizing: "border-box", width: "calc(100% - 32px)", maxWidth: `calc(${PAGE_WIDTH} - 64px)`, margin: "16px auto 0" },
 });
 
 declare global {
@@ -227,7 +236,7 @@ export default function App() {
   const initial = useMemo(readUrl, []);
 
   const [lang, setLangState] = useState<Lang>(() => initial.lang ?? detectLang());
-  const theme = useMemo(() => makeTheme(FONT_STACK[lang], lang === "ja" ? "JP" : "KR"), [lang]);
+  const theme = useMemo(() => makeTheme(FONT_STACK[lang]), [lang]);
   const [view, setViewState] = useState<View>(initial.view);
   const [newsQuery, setNewsQuery] = useState(isVulnView(initial.view) ? "" : initial.q);
   const [vulnQuery, setVulnQuery] = useState(isVulnView(initial.view) ? initial.q : "");
@@ -237,7 +246,8 @@ export default function App() {
     initial.sel ? { kind: isVulnView(initial.view) ? initial.view : "topic", id: initial.sel } : null,
   );
   const [order, setOrder] = useState<string[]>([]);
-  const [navOpen, setNavOpen] = useState(!narrow);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
 
   // 기사 목록은 상세 패널의 '흐름'에만 필요해서 첫 화면이 뜬 뒤에 불러온다
   const [articles, setArticles] = useState<ArticleRef[] | null>(null);
@@ -250,6 +260,8 @@ export default function App() {
   const [vulns, setVulns] = useState<VulnData | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const lastVisit = useLastVisit();
+  // 휴대폰에서는 보여주지 않지만 방문은 센다
+  const visits = useVisitors();
 
   const t = STRINGS[lang];
   const topics = useMemo(() => (core && texts[lang] ? joinTopics(core, texts) : null), [core, texts, lang]);
@@ -369,8 +381,6 @@ export default function App() {
     const timer = window.setTimeout(loadArticles, 1500);
     return () => window.clearTimeout(timer);
   }, [topics, loadArticles]);
-
-  useEffect(() => setNavOpen(!narrow), [narrow]);
 
   // 상세 패널을 닫으면 연 곳(목록 항목 등)으로 포커스를 돌려준다 (키보드·화면 낭독기 사용자가 목록에서 위치를 잃지 않게).
   // 패널은 열리자마자 포커스를 가져가므로, 패널 밖에서 마지막으로 포커스를 받은 요소를 계속 기억해 둔다
@@ -583,7 +593,20 @@ export default function App() {
   const setView = (v: View) => {
     setViewState(v);
     setSelection(null);
-    document.querySelector("main")?.scrollTo({ top: 0 });
+    scroller.current?.scrollTo({ top: 0 });
+  };
+
+  /** 휴대폰의 검색 버튼: 검색칸이 없는 화면(브리핑)이면 토픽 전체로 가서 검색칸에 커서를 둔다 */
+  const focusSearch = () => {
+    if (view === "briefing") setView("all");
+    // 화면이 바뀐 뒤에 찾는다 (취약점·인시던트 화면은 처음 열 때 코드를 받는 시간이 있지만, 그 화면에 이미 있을 때만 이 길로 온다)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const input = document.querySelector<HTMLInputElement>("main input[type='search']");
+        input?.scrollIntoView({ block: "center" });
+        input?.focus({ preventScroll: true });
+      }),
+    );
   };
 
   const counts = useMemo(() => {
@@ -647,8 +670,9 @@ export default function App() {
           lang={lang}
           setLang={setLang}
           narrow={narrow}
-          navOpen={navOpen}
-          toggleNav={() => setNavOpen(!navOpen)}
+          menuOpen={menuOpen}
+          openMenu={() => setMenuOpen(true)}
+          onSearch={focusSearch}
           query={query}
           setQuery={isVulnView(view) ? setVulnQuery : setTopicQuery}
           searchPlaceholder={isVulnView(view) ? t.vulnSearch : t.search}
@@ -659,17 +683,20 @@ export default function App() {
             setView("briefing");
           }}
         />
-        <div className={s.body}>
-          <AppNav
+        {narrow && (
+          <MenuDrawer
             lang={lang}
             view={view}
             setView={setView}
-            open={navOpen}
-            overlay={narrow}
-            onClose={() => setNavOpen(false)}
-            counts={counts}
             fresh={fresh}
-            />
+            open={menuOpen}
+            onClose={() => setMenuOpen(false)}
+            counts={counts}
+            footer={meta?.updatedAt && <CollectStatus lang={lang} meta={meta} />}
+          />
+        )}
+        <div className={s.scroll} ref={scroller}>
+          {!narrow && <TopNav lang={lang} view={view} setView={setView} fresh={fresh} />}
           <main id="main" tabIndex={-1} className={s.main}>
             {failed.length > 0 && isTopicView(view) && (
               <MessageBar intent="warning" className={s.bar}>
@@ -702,9 +729,7 @@ export default function App() {
                     narrow={narrow}
                     briefings={briefings ?? []}
                     topics={topics}
-                    vulns={vulns}
                     onOpen={(id) => setSelection({ kind: "topic", id })}
-                    onVuln={(id) => setSelection({ kind: "kev", id })}
                     onSearch={searchAll}
                     onGo={setView}
                     onOrder={setOrder}
@@ -761,6 +786,12 @@ export default function App() {
               </div>
             )}
           </main>
+          {!narrow && visits && (
+            <footer className={s.visitors}>
+              {t.visitors} · {t.visitorsToday} {visits.today.toLocaleString(LOCALE[lang])} · {t.visitorsTotal}{" "}
+              {visits.total.toLocaleString(LOCALE[lang])}
+            </footer>
+          )}
           <DetailPanel
             lang={lang}
             narrow={narrow}

@@ -18,6 +18,7 @@ import { ArrowDownRegular, ArrowUpRegular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import type { CveEntry, KevEntry, Topic, VulnData } from "../../shared/types";
 import { STRINGS, type Lang } from "../i18n";
+import { daysLeft } from "./format";
 import { useNarrowerThan } from "./hooks";
 import { vulnTypeOf } from "./text";
 import { EpssMark, Flag } from "./marks";
@@ -29,15 +30,16 @@ type SortDir = "ascending" | "descending";
 
 const PAGE = 100;
 /** 표의 모든 칸이 읽히는 가장 좁은 폭. 이보다 좁으면 가로로 밀어야 하므로 목록으로 바꾼다 */
-const TABLE_WIDTH = 900;
+const TABLE_WIDTH = 960;
 
 const useStyles = makeStyles({
-  colDate: { width: "104px" },
-  colCve: { width: "156px" },
-  colVendor: { width: "180px" },
-  colEpss: { width: "120px" },
-  colCvss: { width: "84px" },
-  colNews: { width: "96px" },
+  // 칸 폭에 양옆 여백 16px이 더 붙는다. 남는 폭은 모두 취약점 이름 칸으로
+  colDate: { width: "88px" },
+  colCve: { width: "134px" },
+  colVendor: { width: "168px" },
+  colEpss: { width: "92px" },
+  colCvss: { width: "68px" },
+  colNews: { width: "92px" },
   cell: { paddingTop: "10px", paddingBottom: "10px" },
   kevFlag: { display: "inline-flex", marginLeft: "8px" },
   nameCell: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0 },
@@ -50,8 +52,7 @@ const useStyles = makeStyles({
     gridTemplateColumns: "minmax(0, 1fr) auto",
     alignItems: "baseline",
     gap: "3px 12px",
-    margin: "0 -16px",
-    padding: "12px 16px",
+    padding: "14px 4px",
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
     cursor: "pointer",
     // 목록 항목(li) 안의 버튼 칸이라 자기 자신은 늘 :last-child다. 마지막 항목인지는 li로 본다
@@ -88,15 +89,15 @@ const useStyles = makeStyles({
     overflow: "hidden",
     minWidth: 0,
     fontSize: tokens.fontSizeBase300,
-    lineHeight: "20px",
+    lineHeight: "24px",
     color: tokens.colorNeutralForeground1,
   },
   newsCount: {
-    fontFamily: tokens.fontFamilyMonospace,
+    fontVariantNumeric: "tabular-nums",
     color: tokens.colorNeutralForeground1,
     fontWeight: tokens.fontWeightSemibold,
   },
-  // 조치 기한: 임박한 것만 노랑. 지난 것은 대부분(9할)이라 색을 쓰면 정작 챙길 것이 묻힌다
+  // 조치 기한: 임박한 것만 색을 쓴다. 지난 것은 대부분(9할)이라 색을 쓰면 정작 챙길 것이 묻힌다
   due: { display: "flex", flexDirection: "column", gap: "1px" },
   dueSoon: { color: WARN, fontWeight: tokens.fontWeightSemibold },
   dueOver: { color: tokens.colorNeutralForeground3 },
@@ -110,13 +111,6 @@ function cveSpan(cves: CveEntry[]): number {
   today.setHours(0, 0, 0, 0);
   const span = Math.floor((today.getTime() - oldest) / 86400_000) + 2;
   return Math.min(21, Math.max(14, span));
-}
-
-/** 오늘 0시 기준 남은 날 수 (음수면 지남) */
-function daysLeft(date: string): number {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.round((new Date(`${date}T00:00:00`).getTime() - today.getTime()) / 86400_000);
 }
 
 interface Props {
@@ -145,7 +139,7 @@ function VulnName({ lang, english }: { lang: Lang; english: string }) {
   );
 }
 
-/** 조치 기한: 날짜 + 남은 날 (7일 이내만 노랑) */
+/** 조치 기한: 날짜 + 남은 날 (7일 이내만 색) */
 function DueCell({ lang, date }: { lang: Lang; date: string }) {
   const s = useStyles();
   const t = STRINGS[lang];
@@ -168,7 +162,7 @@ export function VulnPage(p: Props) {
   const ps = usePageStyles();
   const t = STRINGS[lang];
   // 탐색 메뉴를 펴고 접는 데 따라 본문 폭이 달라져서 화면 폭이 아니라 표가 들어갈 자리의 폭으로 정한다
-  const [listRef, compact] = useNarrowerThan<HTMLDivElement>(TABLE_WIDTH + 16);
+  const [listRef, compact] = useNarrowerThan<HTMLDivElement>(TABLE_WIDTH);
   const [sort, setSort] = useState<{ key: string; dir: SortDir }>(
     kind === "kev" ? { key: "dateAdded", dir: "descending" } : { key: "cvss", dir: "descending" },
   );
@@ -433,7 +427,7 @@ export function VulnPage(p: Props) {
                   <li key={k.cveID}>
                     <div {...itemProps(k.cveID)}>
                       <span className={s.mId}>
-                        <Caption1 className={ps.mono} translate="no">
+                        <Caption1 className={ps.cveId} translate="no">
                         {k.cveID}
                       </Caption1>
                         {k.ransomware && (
@@ -470,7 +464,7 @@ export function VulnPage(p: Props) {
                   <li key={c.id}>
                     <div {...itemProps(c.id)}>
                       <span className={s.mId}>
-                        <Caption1 className={ps.mono} translate="no">
+                        <Caption1 className={ps.cveId} translate="no">
                         {c.id}
                       </Caption1>
                         {c.inKev && (
@@ -492,7 +486,7 @@ export function VulnPage(p: Props) {
                         {c.cvss != null && (
                           <span style={{ display: "inline-flex", alignItems: "center" }}>
                             <Caption1 className={s.mKey}>{t.colCvss}</Caption1>
-                            <Flag mono tone={c.cvss >= 9 ? "alert" : undefined}>{c.cvss.toFixed(1)}</Flag>
+                            <Flag number tone={c.cvss >= 9 ? "alert" : undefined}>{c.cvss.toFixed(1)}</Flag>
                           </span>
                         )}
                         <Caption1>
@@ -543,7 +537,7 @@ export function VulnPage(p: Props) {
                     <Caption1>{k.dateAdded}</Caption1>
                   </TableCell>
                   <TableCell>
-                    <Caption1 className={ps.mono} translate="no">
+                    <Caption1 className={ps.cveId} translate="no">
                       {k.cveID}
                     </Caption1>
                   </TableCell>
@@ -602,7 +596,7 @@ export function VulnPage(p: Props) {
               {cveVisible.map((c) => (
                 <TableRow key={c.id} {...rowProps(c.id)}>
                   <TableCell>
-                    <Caption1 className={ps.mono} translate="no">
+                    <Caption1 className={ps.cveId} translate="no">
                       {c.id}
                     </Caption1>
                     {c.inKev && (
@@ -614,7 +608,7 @@ export function VulnPage(p: Props) {
                   </TableCell>
                   <TableCell>
                     {c.cvss != null ? (
-                      <Flag mono tone={c.cvss >= 9 ? "alert" : undefined}>{c.cvss.toFixed(1)}</Flag>
+                      <Flag number tone={c.cvss >= 9 ? "alert" : undefined}>{c.cvss.toFixed(1)}</Flag>
                     ) : (
                       <Caption1>–</Caption1>
                     )}

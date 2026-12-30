@@ -1,5 +1,5 @@
-// 오늘의 브리핑: 첫 화면. 위쪽 머리 패널에 AI 헤드라인, 왼쪽에 오늘의 항목,
-// 오른쪽에 주목 인시던트·새 KEV·많이 언급된 위협 그룹 위젯 (넓은 화면에서 빈 공간을 정보로 채운다).
+// 오늘의 브리핑: 첫 화면. 왼쪽은 읽는 글(헤드라인 → 차례 → 소식별 본문), 오른쪽은 공격받은 회사·주목 인시던트·위협 그룹 위젯.
+// 휴대폰은 스토리 카드가 본문을 대신하고, 아래에 소식 제목 목록과 위젯이 이어진다.
 import {
   Button,
   Caption1,
@@ -8,26 +8,19 @@ import {
   MenuList,
   MenuPopover,
   MenuTrigger,
-  Subtitle1,
-  Subtitle2,
-  Text,
   makeStyles,
   mergeClasses,
   tokens,
 } from "@fluentui/react-components";
-import {
-  ArrowRightRegular,
-  ChevronDownRegular,
-  HistoryRegular,
-} from "@fluentui/react-icons";
+import { ChevronDownRegular, HistoryRegular } from "@fluentui/react-icons";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Nature } from "../../shared/taxonomy";
-import type { Briefing, Topic, VulnData } from "../../shared/types";
+import type { Briefing, Topic } from "../../shared/types";
 import { LOCALE, REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import type { View } from "./AppNav";
+import { BreakingBar } from "./Breaking";
 import { relativeTime, timeOfDay } from "./format";
 import { NATURE_ICON } from "./marks";
-import { ACCENT, ALERT, NATURE_TEXT, VIOLET, WARN } from "./palette";
+import { NATURE_TEXT } from "./palette";
 import { stagger, useMotion } from "./motion";
 import { usePageStyles } from "./page";
 import { namesOf, pendingEn, textOf, titleOf } from "./text";
@@ -36,220 +29,110 @@ import { nb } from "./NoBreak";
 import { Typewriter } from "./Typewriter";
 
 // 휴대폰에서만 쓰는 스토리 카드는 그때 받는다
-import { BreakingBar } from "./Breaking";
 const BriefingStories = lazy(() => import("./BriefingStories").then((m) => ({ default: m.BriefingStories })));
 
 const useStyles = makeStyles({
   // 휴대폰: 속보 띠·스토리가 헤더 바로 아래부터 화면 폭 전체로
   pageFlush: { paddingTop: 0 },
-  // ── 머리 패널: 속보 줄 + 파일 경로 모양 라벨 + 큰 헤드라인 ──
-  hero: {
-    position: "relative",
-    overflow: "hidden",
-    padding: "28px 32px 30px",
-    borderRadius: tokens.borderRadiusXLarge,
-    color: tokens.colorNeutralForeground1,
-    backgroundColor: tokens.colorNeutralBackground1,
-    boxShadow: tokens.shadow4,
-    "@media (max-width: 640px)": { padding: "20px 18px 22px" },
+  // ── 본문 2단: 왼쪽 글, 오른쪽 위젯 ──
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: "32px 56px",
+    "@media (min-width: 1000px)": { gridTemplateColumns: "minmax(0, 1fr) 320px", alignItems: "start" },
+    "@media (max-width: 640px)": { marginTop: "28px" },
   },
-  heroTop: {
-    position: "relative",
+  // ── 머리: 날짜 · 제목 · 헤드라인 · 차례 ──
+  dateRow: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: "8px",
-    fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground3,
-    "& .fui-Button": { fontWeight: tokens.fontWeightRegular },
-  },
-  aiChip: { display: "inline-flex", alignItems: "center", gap: "8px" },
-  path: { fontFamily: tokens.fontFamilyMonospace },
-  led: { width: "8px", height: "8px", borderRadius: "50%", backgroundColor: tokens.colorBrandForeground1 },
-  heroDate: { marginLeft: "10px" },
-  // 화면 제목은 작은 프롬프트 줄로, 헤드라인이 가장 크게
-  heroTitle: {
-    position: "relative",
-    margin: "18px 0 8px",
-    fontSize: tokens.fontSizeBase300,
-    lineHeight: tokens.lineHeightBase300,
-    fontWeight: tokens.fontWeightBold,
-    color: tokens.colorBrandForeground1,
-    "::before": { content: '"> "', fontFamily: tokens.fontFamilyMonospace },
-  },
-  heroText: {
-    position: "relative",
-    margin: 0,
-    maxWidth: "980px",
-    fontSize: "clamp(20px, 2.3vw, 30px)",
-    lineHeight: 1.45,
-    fontWeight: tokens.fontWeightBold,
-    color: tokens.colorNeutralForeground1Hover,
-  },
-  heroBtn: { color: tokens.colorNeutralForeground2 },
-  // ── 본문 2단 ──
-  grid: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    gap: "20px",
-    marginTop: "20px",
-    "@media (min-width: 1180px)": { gridTemplateColumns: "minmax(0, 1fr) 340px", alignItems: "start" },
-  },
-  items: { display: "flex", flexDirection: "column", gap: "12px", margin: 0, padding: 0, listStyle: "none" },
-  // 항목: 위에 [번호] 성격 · 지역 · 출처 수 한 줄, 그 아래 제목·본문 (왼쪽 칸으로 빼면 두 줄뿐이라 카드 아래가 텅 빈다)
-  card: {
-    padding: "18px 24px 20px",
-    "@media (max-width: 640px)": { padding: "16px" },
-  },
-  band: {
-    display: "flex",
-    flexWrap: "wrap",
     gap: "0 12px",
-    marginBottom: "8px",
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: "22px",
+    fontSize: "17px",
+    lineHeight: "28px",
     color: tokens.colorNeutralForeground3,
   },
-  bandNature: { display: "flex", alignItems: "center", gap: "6px", fontWeight: tokens.fontWeightBold },
-  bandIcon: { fontSize: "14px", display: "inline-flex" },
-  bandNum: { fontFamily: tokens.fontFamilyMonospace },
-  cardBody: { minWidth: 0 },
-  title: {
-    margin: "0 0 8px",
-    fontSize: "20px",
-    lineHeight: "29px",
-    fontWeight: tokens.fontWeightBold,
-    color: tokens.colorNeutralForeground1Hover,
+  archive: { marginRight: "-12px" },
+  heroTitle: { margin: "0 0 12px", fontSize: "clamp(32px, 3.6vw, 42px)", lineHeight: 1.25, fontWeight: tokens.fontWeightBold },
+  heroText: { margin: "0 0 20px", fontSize: "21px", lineHeight: "34px" },
+  toc: {
+    margin: "0 0 32px",
+    padding: "14px 20px 14px 44px",
+    backgroundColor: tokens.colorNeutralBackground2,
+    fontSize: "17px",
+    lineHeight: "28px",
+    "& li": { padding: "3px 0" },
   },
-  body: { fontSize: "15px", lineHeight: "26px", color: tokens.colorNeutralForeground2, margin: 0 },
-  why: {
-    margin: "12px 0 0",
-    padding: "10px 14px",
-    borderRadius: tokens.borderRadiusMedium,
-    border: `1px dashed ${tokens.colorBrandStroke2}`,
-    color: tokens.colorNeutralForeground2,
-    fontSize: tokens.fontSizeBase300,
-    lineHeight: "22px",
+  link: {
+    color: tokens.colorBrandForegroundLink,
+    textDecorationLine: "underline",
+    textDecorationThickness: "1px",
+    textUnderlineOffset: "4px",
+    ":hover": { color: tokens.colorBrandForegroundLinkHover, textDecorationThickness: "2px" },
+    ":focus-visible": { outline: `3px solid ${tokens.colorStrokeFocus2}` },
   },
-  whyLabel: {
-    fontSize: tokens.fontSizeBase200,
-    fontWeight: tokens.fontWeightBold,
-    color: tokens.colorBrandForeground1,
-    marginRight: "10px",
-    "::before": { content: '"// "', fontFamily: tokens.fontFamilyMonospace },
-  },
-  more: { marginTop: "8px", marginLeft: "-8px" },
-  // ── 오른쪽 위젯 ──
-  rail: { display: "flex", flexDirection: "column", gap: "12px" },
-  // 위젯: 패널 머리줄에 위젯별 색 표시등 + 고정폭 제목
-  widget: { overflow: "hidden", padding: "0 18px 12px", "@media (max-width: 640px)": { padding: "0 16px 10px" } },
-  widgetHead: {
-    display: "flex",
-    alignItems: "center",
-    gap: "10px",
-    margin: "0 -18px 8px",
-    padding: "8px 18px",
-    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    "& .fui-Button": { fontWeight: tokens.fontWeightRegular },
-  },
-  widgetLed: { width: "8px", height: "8px", borderRadius: "50%", flexShrink: 0, backgroundColor: "var(--widget-accent)" },
-  widgetTitle: {
-    flex: 1,
-    minWidth: 0,
-    "& .fui-Subtitle2": {
-      margin: 0,
-      fontSize: tokens.fontSizeBase200,
-      lineHeight: tokens.lineHeightBase200,
-      fontWeight: tokens.fontWeightBold,
-      color: tokens.colorNeutralForeground1,
-    },
-  },
+  items: { margin: 0, padding: 0, listStyle: "none" },
+  item: { padding: "26px 0 10px", borderTop: `1px solid ${tokens.colorNeutralStroke2}` },
+  band: { display: "flex", flexWrap: "wrap", gap: "0 14px", marginBottom: "6px", fontSize: "16px", lineHeight: "26px", color: tokens.colorNeutralForeground3 },
+  nature: { display: "inline-flex", alignItems: "center", gap: "5px", fontWeight: tokens.fontWeightBold },
+  natureIcon: { fontSize: "18px", display: "inline-flex" },
+  title: { margin: "0 0 12px", fontSize: "26px", lineHeight: "36px", fontWeight: tokens.fontWeightBold, ":focus": { outline: "none" } },
+  body: { margin: "0 0 18px", fontSize: "18px", lineHeight: "32px" },
+  why: { margin: "0 0 10px", padding: "2px 0 2px 18px", borderLeft: `6px solid ${tokens.colorBrandStroke2}`, fontSize: "17px", lineHeight: "29px" },
+  whyLabel: { display: "block", fontWeight: tokens.fontWeightBold },
+  // 글 속 링크처럼 보이는 버튼 (상세 패널을 연다)
+  more: { minHeight: "44px", padding: 0, border: "none", background: "none", font: "inherit", fontSize: "17px", cursor: "pointer", textAlign: "left" },
+  // ── 위젯 ──
+  rail: { display: "flex", flexDirection: "column", gap: "36px", minWidth: 0 },
+  widget: { paddingTop: "12px", borderTop: `3px solid ${tokens.colorBrandStroke2}` },
+  widgetHead: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", marginBottom: "6px" },
+  widgetTitle: { margin: 0, fontSize: "20px", lineHeight: "28px", fontWeight: tokens.fontWeightBold },
   widgetSub: { display: "block", color: tokens.colorNeutralForeground3 },
-  wList: { margin: 0, padding: 0, listStyle: "none" },
-  // 순서가 있는 목록: 01·02… 회색 번호
-  wNumbered: {
-    counterReset: "w",
-    "& > li": { counterIncrement: "w", display: "grid", gridTemplateColumns: "28px minmax(0, 1fr)", alignItems: "start" },
-    "& > li::before": {
-      content: "counter(w, decimal-leading-zero)",
-      paddingTop: "10px",
-      fontSize: tokens.fontSizeBase200,
-      lineHeight: tokens.lineHeightBase300,
-      fontFamily: tokens.fontFamilyMonospace,
-      color: tokens.colorNeutralForeground4,
-      fontVariantNumeric: "tabular-nums",
-    },
-  },
+  widgetAction: { flexShrink: 0, marginRight: "-8px", color: tokens.colorBrandForegroundLink },
+  wList: { margin: 0, padding: 0, listStyle: "none", "& > li": { borderTop: `1px solid ${tokens.colorNeutralStroke2}` } },
   wItem: {
     display: "block",
     width: "100%",
-    padding: "8px 8px",
-    margin: "0 -8px",
+    padding: "12px 0",
     border: "none",
-    borderRadius: tokens.borderRadiusMedium,
     background: "none",
     font: "inherit",
     textAlign: "left",
     color: "inherit",
     cursor: "pointer",
-    transitionProperty: "background-color",
-    transitionDuration: tokens.durationFaster,
-    ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover },
-    ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}` },
+    // 휴대폰은 누른 뒤에도 hover가 남아서 마우스가 있을 때만
+    "@media (hover: hover)": {
+      ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover },
+      ":hover .sg-title": { textDecorationLine: "underline", textDecorationThickness: "1px", textUnderlineOffset: "4px" },
+    },
+    ":focus-visible": { outline: `3px solid ${tokens.colorStrokeFocus2}` },
   },
-  wOrg: {
-    display: "block",
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: "16px",
-    fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForeground3,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
-  wTitle: {
-    display: "-webkit-box",
-    WebkitLineClamp: "2",
-    WebkitBoxOrient: "vertical",
-    overflow: "hidden",
-    fontSize: tokens.fontSizeBase300,
-    lineHeight: "20px",
-    color: tokens.colorNeutralForeground1,
-  },
-  wMeta: {
-    display: "block",
-    marginTop: "2px",
-    fontSize: tokens.fontSizeBase200,
-    color: tokens.colorNeutralForeground3,
-  },
-  wCve: {
-    fontFamily: tokens.fontFamilyMonospace,
-    fontSize: tokens.fontSizeBase300,
-    color: tokens.colorNeutralForeground1,
-  },
-  chips: { display: "flex", flexWrap: "wrap", gap: "6px" },
+  wTitle: { display: "block", fontSize: "17px", lineHeight: "26px", fontWeight: tokens.fontWeightSemibold },
+  wMeta: { display: "block", marginTop: "2px", fontSize: tokens.fontSizeBase200, lineHeight: tokens.lineHeightBase200, color: tokens.colorNeutralForeground3 },
+  // 휴대폰의 '오늘의 소식' 목록: 번호 + 제목
+  numbered: { display: "grid", gridTemplateColumns: "26px minmax(0, 1fr)" },
+  number: { fontSize: "18px", lineHeight: "26px", fontWeight: tokens.fontWeightBold, color: tokens.colorBrandForeground1 },
+  wBand: { display: "flex", flexWrap: "wrap", gap: "0 10px", marginTop: "2px", fontSize: tokens.fontSizeBase200, lineHeight: "24px", color: tokens.colorNeutralForeground3 },
+  chips: { display: "flex", flexWrap: "wrap", gap: "8px", paddingTop: "4px" },
   chip: {
     display: "inline-flex",
     alignItems: "center",
-    gap: "6px",
-    height: "28px",
-    padding: "0 10px",
+    gap: "8px",
+    minHeight: "36px",
+    padding: "0 12px",
     // 손가락으로 누르기 좋게
-    "@media (max-width: 640px)": { height: "40px", padding: "0 14px" },
-    borderRadius: tokens.borderRadiusMedium,
+    "@media (max-width: 640px)": { minHeight: "44px" },
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     backgroundColor: tokens.colorNeutralBackground1,
     font: "inherit",
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground1,
     cursor: "pointer",
-    transitionProperty: "background-color, border-color",
-    transitionDuration: tokens.durationFaster,
     ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
-    ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}` },
+    ":focus-visible": { outline: `3px solid ${tokens.colorStrokeFocus2}` },
   },
-  chipCount: { fontFamily: tokens.fontFamilyMonospace, color: tokens.colorNeutralForeground3, fontVariantNumeric: "tabular-nums" },
+  chipCount: { color: tokens.colorNeutralForeground3, fontVariantNumeric: "tabular-nums" },
   empty: { color: tokens.colorNeutralForeground3 },
 });
 
@@ -259,41 +142,33 @@ interface Props {
   narrow: boolean;
   briefings: Briefing[];
   topics: Topic[];
-  vulns: VulnData | null;
   onOpen: (topicId: string) => void;
-  onVuln: (cve: string) => void;
   onSearch: (q: string) => void;
   onGo: (view: View) => void;
   onOrder: (ids: string[]) => void;
 }
 
-/** 위젯 머리줄 표시등 색 */
-const WIDGET_LED = { brand: ACCENT, incident: ALERT, kev: WARN, actor: VIOLET };
+/** '최근 공격받은 회사'에 보여줄 수 */
+const VICTIMS = 10;
 
 function Widget(p: {
-  accent: keyof typeof WIDGET_LED;
   title: string;
-  sub: string;
+  sub?: string;
   action?: { label: string; onClick: () => void };
   index: number;
   children: ReactNode;
 }) {
   const s = useStyles();
-  const ps = usePageStyles();
   const m = useMotion();
   return (
-    <section
-      className={mergeClasses(ps.surface, s.widget, m.enter)}
-      style={{ ...stagger(p.index + 2, 80), ["--widget-accent" as string]: WIDGET_LED[p.accent] }}
-    >
+    <section className={mergeClasses(s.widget, m.enter)} style={stagger(p.index + 1, 80)}>
       <div className={s.widgetHead}>
-        <span className={s.widgetLed} aria-hidden />
-        <div className={s.widgetTitle}>
-          <Subtitle2 as="h2">{p.title}</Subtitle2>
-          <Caption1 className={s.widgetSub}>{p.sub}</Caption1>
+        <div>
+          <h2 className={s.widgetTitle}>{p.title}</h2>
+          {p.sub && <Caption1 className={s.widgetSub}>{p.sub}</Caption1>}
         </div>
         {p.action && (
-          <Button size="small" appearance="transparent" onClick={p.action.onClick}>
+          <Button appearance="transparent" className={s.widgetAction} onClick={p.action.onClick}>
             {p.action.label}
           </Button>
         )}
@@ -303,13 +178,22 @@ function Widget(p: {
   );
 }
 
-function BandIcon({ nature }: { nature: Nature }) {
+/** 성격 · 지역 · 출처 수 */
+function Band({ lang, topic }: { lang: Lang; topic: Topic }) {
   const s = useStyles();
-  const Icon = NATURE_ICON[nature];
+  const Icon = NATURE_ICON[topic.nature];
   return (
-    <span className={s.bandIcon} aria-hidden>
-      <Icon />
-    </span>
+    <>
+      <span className={s.nature} style={{ color: NATURE_TEXT[topic.nature] }}>
+        <span className={s.natureIcon} aria-hidden>
+          <Icon />
+        </span>
+        {tagLabel(lang, topic.nature)}
+      </span>
+      <span>
+        {topic.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} · {STRINGS[lang].sourcesCount(topic.sources.length)}
+      </span>
+    </>
   );
 }
 
@@ -335,9 +219,18 @@ export function BriefingPage(p: Props) {
     const since = Date.now() - 7 * 86400_000;
     const recent = topics.filter((x) => Date.parse(x.lastUpdated) >= since);
     const now = Date.now();
-    const kevAll = p.vulns?.kev ?? [];
-    const kevWeek = kevAll.filter((k) => Date.parse(k.dateAdded) >= since);
-    const kev = (kevWeek.length ? kevWeek : kevAll).slice(0, 5);
+    // 공격받은 회사: 새로 알려진 순서로. 후속 보도가 따로 토픽이 되어도 회사는 한 번만
+    const seen = new Set<string>();
+    const victims = topics
+      .filter((x) => x.victim && Date.parse(x.firstSeen) >= since)
+      .sort((a, b2) => Date.parse(b2.firstSeen) - Date.parse(a.firstSeen))
+      .flatMap((x) => {
+        const [name] = namesOf(lang, [x.victim!]);
+        if (!name || seen.has(name)) return [];
+        seen.add(name);
+        return [{ name, topic: x }];
+      })
+      .slice(0, VICTIMS);
     const actorCount = new Map<string, number>();
     for (const x of recent)
       for (const a of namesOf(lang, x.entities.actors)) actorCount.set(a, (actorCount.get(a) ?? 0) + 1);
@@ -361,8 +254,8 @@ export function BriefingPage(p: Props) {
       .filter((x) => x.nature === "사건" && !inBriefing.has(x.id) && !above.has(x.id))
       .sort((a, b2) => rankScore(b2, now) - rankScore(a, now))
       .slice(0, 5);
-    return { incidents, kev, actors, sinceBriefing };
-  }, [topics, byId, p.vulns, lang, b, briefings]);
+    return { incidents, victims, actors, sinceBriefing };
+  }, [topics, byId, lang, b, briefings]);
 
   // 브리핑 날짜는 일본 시간의 날짜다. 보는 곳의 시간대로 바꾸면 유럽·미주에서 하루 전으로 나온다
   const fmtDate = (d: string) =>
@@ -374,6 +267,15 @@ export function BriefingPage(p: Props) {
       timeZone: "Asia/Tokyo",
     }).format(new Date(`${d}T00:00:00+09:00`));
   const topicTitle = (x: Topic) => titleOf(lang, x);
+  const itemTitle = (it: Briefing["items"][number]) => pendingEn(lang, textOf(lang, it.titleKo, it.titleJa, it.titleEn));
+
+  /** 차례에서 고른 소식으로 이동. 주소에 #을 남기면 뒤로 가기 처리(App)와 섞이므로 직접 옮긴다 */
+  const jump = (e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    const el = document.getElementById(id);
+    el?.focus({ preventScroll: true });
+    el?.closest("li")?.scrollIntoView({ block: "start" });
+  };
 
   return (
     <div className={mergeClasses(ps.page, p.narrow && b && s.pageFlush)}>
@@ -383,25 +285,46 @@ export function BriefingPage(p: Props) {
           <BriefingStories lang={lang} briefing={b} topics={byId} dateLabel={fmtDate(b.date)} onOpen={p.onOpen} />
         </Suspense>
       ) : (
-        <>
-          {/* 배너 */}
-          <header className={mergeClasses(s.hero, m.enter)} key={b?.date ?? "none"}>
-            <BreakingBar lang={lang} topics={topics} onOpen={p.onOpen} variant="banner" />
-            <div className={s.heroTop}>
-              <span>
-                <span className={s.aiChip}>
-                  <span className={s.led} aria-hidden />
-                  <span className={s.path}>{b ? `briefing/${b.date}` : "briefing"}</span> {t.aiGenerated}
+        <BreakingBar lang={lang} topics={topics} onOpen={p.onOpen} variant="banner" />
+      )}
+
+      <div className={s.grid}>
+        {p.narrow && b ? (
+          // 휴대폰: 스토리를 넘겨 보지 않아도 무슨 소식이 있는지 한눈에
+          <Widget index={0} title={t.briefingList(b.items.length)}>
+            <ol className={s.wList}>
+              {b.items.map((it, i) => {
+                const topic = byId.get(it.topicId);
+                return (
+                  <li key={it.topicId}>
+                    <button className={mergeClasses(s.wItem, s.numbered)} disabled={!topic} onClick={() => topic && p.onOpen(topic.id)}>
+                      <span className={s.number}>{i + 1}</span>
+                      <span>
+                        <span className={mergeClasses(s.wTitle, "sg-title")}>{nb(itemTitle(it))}</span>
+                        {topic && (
+                          <span className={s.wBand}>
+                            <Band lang={lang} topic={topic} />
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </Widget>
+        ) : (
+          <div key={b?.date ?? "none"} className={m.enter}>
+            <div className={s.dateRow}>
+              {b && (
+                <span>
+                  {fmtDate(b.date)} · {t.aiGenerated}
                 </span>
-                {b && <span className={s.heroDate}>{fmtDate(b.date)}</span>}
-              </span>
+              )}
               {briefings.length > 1 && (
-                <Menu
-                  checkedValues={{ date: [b?.date ?? ""] }}
-                  onCheckedValueChange={(_, d) => setDate(d.checkedItems[0])}
-                >
+                <Menu checkedValues={{ date: [b?.date ?? ""] }} onCheckedValueChange={(_, d) => setDate(d.checkedItems[0])}>
                   <MenuTrigger disableButtonEnhancement>
-                    <Button appearance="transparent" className={s.heroBtn} icon={<HistoryRegular />}>
+                    <Button appearance="transparent" className={s.archive} icon={<HistoryRegular />}>
                       {t.briefingArchive}
                       <ChevronDownRegular style={{ marginLeft: 4 }} />
                     </Button>
@@ -423,83 +346,61 @@ export function BriefingPage(p: Props) {
               {b ? (
                 <Typewriter text={pendingEn(lang, textOf(lang, b.headlineKo, b.headlineJa, b.headlineEn))} />
               ) : (
-                t.briefingEmpty
+                `${t.briefingEmpty} ${t.briefingSub}`
               )}
             </p>
-          </header>
-        </>
-      )}
-
-      <div className={s.grid}>
-        {/* 오늘의 항목 (모바일에서는 위의 스토리 카드가 대신한다) */}
-        {p.narrow && b ? null : b ? (
-          <ol className={s.items} key={`list-${b.date}`}>
-            {b.items.map((it, i) => {
-              const topic = byId.get(it.topicId);
-              return (
-                <li key={it.topicId} className={mergeClasses(ps.surface, s.card, m.enter)} style={stagger(i + 1, 90)}>
-                  {/* 왼쪽 칸: [번호] 성격 · 지역 · 출처 수 */}
-                  <div className={s.band}>
-                    <span className={s.bandNature} style={{ color: topic ? NATURE_TEXT[topic.nature] : undefined }}>
-                      <span className={s.bandNum}>[{String(i + 1).padStart(2, "0")}]</span>
-                      {topic && (
-                        <>
-                          <BandIcon nature={topic.nature} />
-                          {tagLabel(lang, topic.nature)}
-                        </>
-                      )}
-                    </span>
-                    {topic && (
-                      <span>
-                        {topic.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} ·{" "}
-                        {t.sourcesCount(topic.sources.length)}
-                      </span>
-                    )}
-                  </div>
-                  <div className={s.cardBody}>
-                    <h2 className={s.title}>{nb(pendingEn(lang, textOf(lang, it.titleKo, it.titleJa, it.titleEn)))}</h2>
-                    <p className={s.body}>{nb(pendingEn(lang, textOf(lang, it.bodyKo, it.bodyJa, it.bodyEn)))}</p>
-                    <p className={s.why}>
-                      <span className={s.whyLabel}>{t.briefingWhy}</span>
-                      {nb(pendingEn(lang, textOf(lang, it.whyKo, it.whyJa, it.whyEn)))}
-                    </p>
-                    {topic && (
-                      <Button
-                        className={s.more}
-                        appearance="transparent"
-                        icon={<ArrowRightRegular />}
-                        iconPosition="after"
-                        onClick={() => p.onOpen(topic.id)}
-                      >
-                        {t.briefingMore}
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <div className={mergeClasses(ps.surface, ps.empty)}>
-            <Subtitle1>{t.briefingEmpty}</Subtitle1>
-            <Text>{t.briefingSub}</Text>
+            {b && (
+              <>
+                <ol className={s.toc} aria-label={t.briefingList(b.items.length)}>
+                  {b.items.map((it, i) => (
+                    <li key={it.topicId}>
+                      <a className={s.link} href={`#story-${i + 1}`} onClick={(e) => jump(e, `story-${i + 1}`)}>
+                        {nb(itemTitle(it))}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+                <ol className={s.items}>
+                  {b.items.map((it, i) => {
+                    const topic = byId.get(it.topicId);
+                    return (
+                      <li key={it.topicId} className={s.item}>
+                        {topic && (
+                          <div className={s.band}>
+                            <Band lang={lang} topic={topic} />
+                          </div>
+                        )}
+                        <h2 className={s.title} id={`story-${i + 1}`} tabIndex={-1}>
+                          {i + 1}. {nb(itemTitle(it))}
+                        </h2>
+                        <p className={s.body}>{nb(pendingEn(lang, textOf(lang, it.bodyKo, it.bodyJa, it.bodyEn)))}</p>
+                        <p className={s.why}>
+                          <span className={s.whyLabel}>{t.briefingWhy}</span>
+                          {nb(pendingEn(lang, textOf(lang, it.whyKo, it.whyJa, it.whyEn)))}
+                        </p>
+                        {topic && (
+                          <button className={mergeClasses(s.more, s.link)} onClick={() => p.onOpen(topic.id)}>
+                            {t.briefingMoreSources(topic.sources.length)}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </>
+            )}
           </div>
         )}
 
-        {/* 오른쪽 위젯 */}
+        {/* 오른쪽 위젯 (좁은 화면에서는 아래로) */}
         <aside className={s.rail}>
           {rail.sinceBriefing.length > 0 && b && (
-            <Widget
-              index={0}
-              accent="brand"
-              title={t.railSinceBriefing}
-              sub={t.railSinceBriefingSub(timeOfDay(lang, b.generatedAt))}
-            >
-              <ul className={mergeClasses(s.wList, s.wNumbered)}>
+            <Widget index={0} title={t.railSinceBriefing} sub={t.railSinceBriefingSub(timeOfDay(lang, b.generatedAt))}>
+              <ul className={s.wList}>
                 {rail.sinceBriefing.map((x) => (
                   <li key={x.id}>
                     <button className={s.wItem} onClick={() => p.onOpen(x.id)}>
-                      <span className={s.wTitle}>{nb(topicTitle(x))}</span>
+                      <span className={mergeClasses(s.wTitle, "sg-title")}>{nb(topicTitle(x))}</span>
                       <span className={s.wMeta}>
                         {tagLabel(lang, x.nature)} · {x.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} ·{" "}
                         {relativeTime(lang, x.collectedAt ?? x.firstSeen)}
@@ -510,24 +411,35 @@ export function BriefingPage(p: Props) {
               </ul>
             </Widget>
           )}
-          <Widget
-            index={0}
-            accent="incident"
-            title={t.railIncidents}
-            sub={t.railWindow}
-            action={{ label: t.viewAll, onClick: () => p.onGo("incidents") }}
-          >
+
+          {rail.victims.length > 0 && (
+            <Widget index={0} title={t.railVictims} sub={t.railWindow} action={{ label: t.viewAll, onClick: () => p.onGo("incidents") }}>
+              <ul className={s.wList}>
+                {rail.victims.map(({ name, topic: x }) => (
+                  <li key={x.id}>
+                    <button className={s.wItem} onClick={() => p.onOpen(x.id)}>
+                      <span className={mergeClasses(s.wTitle, "sg-title")} translate="no">
+                        {name}
+                      </span>
+                      <span className={s.wMeta}>
+                        {[...x.attackTypes.slice(0, 2).map((a) => tagLabel(lang, a)), relativeTime(lang, x.firstSeen)].join(" · ")}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </Widget>
+          )}
+
+          <Widget index={1} title={t.railIncidents} sub={t.railWindow} action={{ label: t.viewAll, onClick: () => p.onGo("incidents") }}>
             {rail.incidents.length === 0 ? (
               <Caption1 className={s.empty}>{t.noneYet}</Caption1>
             ) : (
-              <ul className={mergeClasses(s.wList, s.wNumbered)}>
+              <ul className={s.wList}>
                 {rail.incidents.map((x) => (
                   <li key={x.id}>
                     <button className={s.wItem} onClick={() => p.onOpen(x.id)}>
-                      {namesOf(lang, x.entities.orgs).length > 0 && (
-                        <span className={s.wOrg}>{namesOf(lang, x.entities.orgs).slice(0, 2).join(", ")}</span>
-                      )}
-                      <span className={s.wTitle}>{nb(topicTitle(x))}</span>
+                      <span className={mergeClasses(s.wTitle, "sg-title")}>{nb(topicTitle(x))}</span>
                       <span className={s.wMeta}>
                         {x.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} · {relativeTime(lang, x.lastUpdated)}
                       </span>
@@ -538,33 +450,7 @@ export function BriefingPage(p: Props) {
             )}
           </Widget>
 
-          <Widget
-            index={1}
-            accent="kev"
-            title={t.railKev}
-            sub="CISA KEV"
-            action={{ label: t.viewAll, onClick: () => p.onGo("kev") }}
-          >
-            <ul className={mergeClasses(s.wList, s.wNumbered)}>
-              {rail.kev.map((k) => (
-                <li key={k.cveID}>
-                  <button className={s.wItem} onClick={() => p.onVuln(k.cveID)}>
-                    <span className={s.wCve}>{k.cveID}</span>
-                    <span className={s.wMeta}>
-                      {k.vendorProject} · {k.product} · {k.dateAdded}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Widget>
-
-          <Widget
-            index={2}
-            accent="actor"
-            title={t.railActors}
-            sub={t.railWindow}
-          >
+          <Widget index={2} title={t.railActors} sub={t.railWindow}>
             {rail.actors.length === 0 ? (
               <Caption1 className={s.empty}>{t.noneYet}</Caption1>
             ) : (

@@ -1,43 +1,61 @@
 // 화면과 링크 미리보기 이미지(scripts/og)가 같이 쓰는 색. Fluent를 부르지 않아서 이미지 생성 스크립트에서도 읽을 수 있다.
+// GOV.UK 디자인 시스템의 색을 따른다: 파란 상단 띠, 흰 바탕, 검정 글자, 파란 링크.
+// 글자색은 모두 놓이는 바탕에서 4.5:1 이상이어야 한다 (scripts/test/theme.test.ts가 확인한다).
 import type { Nature } from "../../shared/taxonomy";
 
-/** 강조색 (매트릭스 그린). 검은 바탕 위 글자·선·표시등에만 쓰고, 넓은 면에는 쓰지 않는다 */
-export const ACCENT = "#00FF41";
+export const THEME = {
+  /** 상단 띠 바탕과 그 위 글자 */
+  header: "#1d70b8",
+  onHeader: "#ffffff",
+  /** 링크·버튼 / 마우스를 올렸을 때 */
+  accent: "#1a65a6",
+  accentHover: "#0f385c",
+  /** 구역 위의 굵은 선, '왜 중요한가' 옆 세로선 */
+  bar: "#1d70b8",
+  /** 메뉴 줄·차례·마우스를 올린 행의 옅은 바탕 */
+  soft: "#f4f8fb",
+  /** 고른 항목의 바탕 */
+  tint: "#d2e2f1",
+  line: "#cecece",
+} as const;
+
+/** 본문 글자 / 보조 글자 / 바탕 */
+export const INK = "#0b0c0c";
+export const MUTED = "#484949";
+export const PAPER = "#ffffff";
+
 /** 경보: 지금 위험한 것(주목·속보·랜섬웨어 악용·CVSS 9 이상)에만 쓴다. 여기저기 쓰면 정작 중요한 것이 묻힌다 */
-export const ALERT = "#FF5C5C";
+export const ALERT = "#ab2424";
+/** 경보 바탕 (흰 글자를 올린다) / 옅은 경보 바탕 */
+export const ALERT_FILL = "#ca3535";
+export const ALERT_SOFT = "#fcebeb";
 /** 주의: 곧 해야 하는 것(조치 기한 임박), 확인이 필요한 것(새 글이 끊긴 출처) */
-export const WARN = "#FFB020";
+export const WARN = "#863c10";
+/** 보조: 위험도와 상관없는 구분에만 (체포·수사, 벤더 글) */
+export const VIOLET = "#54319f";
+/** 파란 상단 띠 위의 표시등: 정상 / 새 글이 끊긴 출처 있음. 띠 위에서는 빨강·갈색이 묻혀서 따로 둔다 */
+export const ON_HEADER_OK = "#ffffff";
+export const ON_HEADER_WARN = "#ffdd00";
 
-/** 보조: 위험도와 상관없는 구분에만 (체포·수사, 위협 그룹, 벤더 글) */
-export const VIOLET = "#C4A7FF";
-
-/** 면: 캔버스 → 패널 → 올라온 면 */
-export const SURFACE = { canvas: "#050505", panel: "#0A0A0A", raised: "#111611", selected: "#0F1A10" };
-/** 선: 패널 테두리 / 패널 안 구분선 */
-export const LINE = { panel: "#1F2A1F", inner: "#161B16", strong: "#2F3A2F" };
-
-// 성격별 머리띠 바탕: 모바일 스토리 카드, 상세 패널 머리띠, 링크 미리보기 이미지가 같은 색을 쓴다.
-// 검은 바탕에 성격 색을 옅게 섞은 세 단계 (시작 · 중간 · 끝). 흰 글자가 그대로 읽힌다.
-const NATURE_STOPS: Record<Nature, [string, string, string]> = {
-  사건: ["#0A0A0A", "#2A0C0E", "#3D1013"],
-  "취약점 공지": ["#0A0A0A", "#2A1A06", "#3D2607"],
-  "체포·수사": ["#0A0A0A", "#1F1030", "#2C1745"],
-  "정책·법규": ["#0A0A0A", "#0B1C33", "#0F2848"],
-  "연구·리포트": ["#0A0A0A", "#08240F", "#0B3516"],
-  "업계 동향": ["#0A0A0A", "#161616", "#202020"],
-};
-
-export function natureGradient(nature: Nature, deg = 155): string {
-  const [a, b, c] = NATURE_STOPS[nature];
-  return `linear-gradient(${deg}deg, ${a} 0%, ${b} 55%, ${c} 100%)`;
-}
-
-/** 성격별 글자·표지 색: 사건은 경보 빨강, 취약점은 주의 노랑, 나머지는 서로 구분되는 밝은 색 */
+/** 성격별 글자·표지 색: 사건은 경보 빨강, 취약점은 주의 갈색, 나머지는 서로 구분되는 색 */
 export const NATURE_TEXT: Record<Nature, string> = {
   사건: ALERT,
   "취약점 공지": WARN,
   "체포·수사": VIOLET,
-  "정책·법규": "#7CB7FF",
-  "연구·리포트": ACCENT,
-  "업계 동향": "#C9D1D9",
+  "정책·법규": "#16548a",
+  "연구·리포트": "#0b5c3e",
+  "업계 동향": MUTED,
+};
+
+/**
+ * 성격별 그림의 하늘과 바닥 색 (scene.tsx). 하늘 위에는 진행 막대와 '1 / 5' 글자가 놓인다.
+ * 바닥 색은 상세 패널 맨 위의 띠에도 쓴다
+ */
+export const SCENE_TONE: Record<Nature, { sky: string; floor: string }> = {
+  사건: { sky: "#f9d5d2", floor: "#ca3535" },
+  "취약점 공지": { sky: "#fde3d3", floor: "#f47738" },
+  "체포·수사": { sky: "#e0d9f3", floor: "#54319f" },
+  "정책·법규": { sky: "#d2e2f1", floor: "#1d70b8" },
+  "연구·리포트": { sky: "#cfeae6", floor: "#28a197" },
+  "업계 동향": { sky: "#e3e8ec", floor: "#5b7186" },
 };

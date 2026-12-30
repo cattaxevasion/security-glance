@@ -4,10 +4,11 @@
 import { createHash } from "node:crypto";
 import type { Topic } from "../../shared/types";
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
+import { pickScenes, type SceneParts } from "../components/scene";
 import { shortHeadline, titleOf } from "../components/text";
 
 /** 디자인을 바꾸면 올린다 (모든 이미지를 다시 그리게) */
-export const OG_VERSION = 2;
+export const OG_VERSION = 3;
 
 /** 사이트 기본 이미지. 메신저가 주소로 캐시하므로 디자인을 바꾸면 주소도 바뀌게 한다 */
 export const OG_SITE = `og.png?v=${OG_VERSION}`;
@@ -20,6 +21,8 @@ export interface OgText {
   sources: string;
   date: string;
   title: string;
+  /** 아래쪽에 놓을 그림 (업종 + 공격 유형) */
+  scene: SceneParts;
 }
 
 export function ogText(lang: Lang, topic: Topic): OgText {
@@ -34,6 +37,7 @@ export function ogText(lang: Lang, topic: Topic): OgText {
     sources: t.sourcesCount(topic.sources.length),
     date: `${d.slice(0, 4)}.${d.slice(5, 7)}.${d.slice(8, 10)}`,
     title: shortHeadline(lang, titleOf(lang, topic)),
+    scene: pickScenes([topic])[0],
   };
 }
 
