@@ -32,11 +32,12 @@ import {
   SparkleRegular,
 } from "@fluentui/react-icons";
 import { useState, type ReactNode } from "react";
+import type { Nature } from "../../shared/taxonomy";
 import type { ArticleRef, CveEntry, KevEntry, Topic, VulnData } from "../../shared/types";
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import { fullDateTime, pct, relativeTime, shortDate } from "./format";
 import { EpssMark, NATURE_ICON, NatureMark } from "./marks";
-import { ALERT, ALERT_SOFT, VIOLET, WARN, NATURE_WASH, mesh } from "./palette";
+import { ALERT, ALERT_SOFT, VIOLET, WARN, NATURE_TEXT, SCENE_TONE } from "./palette";
 import { useMotion } from "./motion";
 import { namesOf, safeUrl, sourceLabel, summaryOf, titleOf, vulnTypeOf } from "./text";
 import { shareUrl } from "./share";
@@ -53,12 +54,11 @@ const useStyles = makeStyles({
   surface: { boxShadow: tokens.shadow64 },
   // 넓은 화면: 상단 띠 아래부터 열어서 설정·수집 상태 버튼을 가리지 않는다
   belowHeader: { top: HEADER_HEIGHT, height: `calc(100% - ${HEADER_HEIGHT})`, maxHeight: `calc(100% - ${HEADER_HEIGHT})` },
-  // 머리: 토픽 성격 색(KEV는 사건 색, CVE는 취약점 공지 색) 번짐 위에 검은 글자 (브리핑 스토리 카드와 같은 배경)
+  // 머리: 흰 바탕에 검은 글자. 맨 위 굵은 띠와 아이콘이 토픽 성격 색이다 (KEV는 사건 색, CVE는 취약점 공지 색)
   band: {
+    borderTop: "8px solid transparent",
     paddingBottom: "12px",
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    "& .fui-Button:hover": { backgroundColor: "rgba(255,255,255,0.6)" },
-    "& .fui-Button:hover:active": { backgroundColor: "rgba(255,255,255,0.8)" },
     // 휴대폰: 아이콘을 버튼 줄로 올리고 대표 출처 버튼 줄은 빼서(아래 버튼과 같음) 머리가 화면 절반을 차지하지 않게
     "@media (max-width: 640px)": { paddingTop: "10px", paddingBottom: "14px" },
   },
@@ -297,7 +297,8 @@ export function DetailPanel(p: Props) {
     head: ReactNode;
     body: ReactNode;
     footer: ReactNode;
-    band: string;
+    /** 머리의 띠와 아이콘 색을 정하는 성격 */
+    band: Nature;
     /** 휴대폰 버튼 줄에 보일 성격 아이콘 */
     icon: ReactNode;
     /** 링크 복사 가능 (토픽만) */
@@ -314,9 +315,9 @@ export function DetailPanel(p: Props) {
 
   const inner = content && (
     <>
-      <DrawerHeader className={s.band} style={{ background: content.band }}>
+      <DrawerHeader className={s.band} style={{ borderTopColor: SCENE_TONE[content.band].floor }}>
         <div className={s.topBar}>
-          <span className={s.barIcon} aria-hidden>
+          <span className={s.barIcon} style={{ color: NATURE_TEXT[content.band] }} aria-hidden>
             {content.icon}
           </span>
           {content.share && (
@@ -393,7 +394,7 @@ function topicContent(topic: Topic, p: Props, s: Styles, clip: { copied: boolean
   const head = (
     <>
       <div className={s.heading}>
-        <span className={s.headIcon} aria-hidden>
+        <span className={s.headIcon} style={{ color: NATURE_TEXT[topic.nature] }} aria-hidden>
           <Icon />
         </span>
         <div className={s.headText}>
@@ -595,7 +596,7 @@ function topicContent(topic: Topic, p: Props, s: Styles, clip: { copied: boolean
     </Button>
   ) : null;
 
-  return { head, body, footer, band: mesh(NATURE_WASH[topic.nature]), icon: <Icon />, share: true };
+  return { head, body, footer, band: topic.nature, icon: <Icon />, share: true };
 }
 
 function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: Styles) {
@@ -609,7 +610,7 @@ function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: S
 
   const head = (
     <div className={s.heading}>
-      <span className={s.headIcon} aria-hidden>
+      <span className={s.headIcon} style={{ color: kev ? ALERT : WARN }} aria-hidden>
         {kev ? <ShieldErrorRegular /> : <BugRegular />}
       </span>
       <div className={s.headText}>
@@ -704,7 +705,7 @@ function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: S
     head,
     body,
     footer,
-    band: mesh(NATURE_WASH[kev ? "사건" : "취약점 공지"]),
+    band: (kev ? "사건" : "취약점 공지") as Nature,
     icon: kev ? <ShieldErrorRegular /> : <BugRegular />,
     share: false,
   };

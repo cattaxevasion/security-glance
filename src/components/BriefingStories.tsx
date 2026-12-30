@@ -1,7 +1,8 @@
 // 모바일 브리핑: 인스타그램 스토리처럼 카드가 자동으로 넘어간다.
 // - 위쪽 진행 막대가 차면 다음 카드로 (CSS 애니메이션의 끝 = 넘김 신호)
 // - 화면 왼쪽 1/3 탭은 이전, 나머지는 다음 / 꾹 누르면 멈춤 / 옆으로 밀어 넘기기
-// - 배경은 흰 바탕에 여러 색이 번지는 그림이다. 한 가지 색으로 칠하지 않는다. 카드마다 성격 색과 번지는 자리가 달라 넘긴 것이 느껴진다
+// - 위는 그림(scene.tsx: 당한 곳 + 무슨 일), 아래는 흰 바탕에 글. 배경을 한 가지 색이나 그라데이션으로 칠하지 않는다
+// - 글이 길면 그림이 먼저 줄어든다. 그래도 모자라면 글만 밀어 본다
 // - 동작 줄이기 설정이면 자동 넘김 없이 시작 (탭과 밀기로만)
 import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import {
@@ -9,13 +10,13 @@ import {
   ArrowRightRegular,
   PauseRegular,
   PlayRegular,
-  ShieldRegular,
 } from "@fluentui/react-icons";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Briefing, Topic } from "../../shared/types";
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import { NATURE_ICON } from "./marks";
-import { mesh, NATURE_TEXT, NATURE_WASH, STORY_MESH } from "./palette";
+import { NATURE_TEXT, SCENE_TONE } from "./palette";
+import { pickScenes, Scene } from "./scene";
 import { Typewriter } from "./Typewriter";
 import { pendingEn, textOf } from "./text";
 import { nb } from "./NoBreak";
@@ -28,7 +29,10 @@ const useStyles = makeStyles({
     position: "relative",
     // 헤더(56)와 속보 띠(64)를 뺀 화면에 '자세히 보기'까지 들어가게. svh를 모르는 브라우저는 앞의 값
     height: ["600px", "clamp(500px, calc(100svh - 124px), 620px)"],
+    display: "flex",
+    flexDirection: "column",
     overflow: "hidden",
+    backgroundColor: tokens.colorNeutralBackground1,
     color: tokens.colorNeutralForeground1,
     // 모서리 없이 화면 폭 전체 (속보 띠와 한 덩어리)
     margin: "0 -16px",
@@ -38,23 +42,20 @@ const useStyles = makeStyles({
     WebkitTapHighlightColor: "transparent",
     ":focus-visible": { outline: `3px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-3px" },
   },
-  // 배경은 카드마다 새로 그려서 부드럽게 바뀐다
-  bg: {
+  // 남는 높이를 모두 그림이 쓰고, 글이 길면 진행 막대가 놓일 만큼까지 줄어든다
+  art: { position: "relative", flex: "1 1 0", minHeight: "84px", overflow: "hidden" },
+  // 그림은 카드마다 새로 그려서 부드럽게 바뀐다
+  scene: {
     position: "absolute",
     inset: 0,
+    // 줄어들어도 위의 숫자·멈춤 버튼과 겹치지 않게
+    paddingTop: "14px",
+    boxSizing: "border-box",
     animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
     animationDuration: tokens.durationSlow,
     "@media (prefers-reduced-motion: reduce)": { animationName: "none" },
   },
-  emblem: { position: "absolute", top: "40px", right: "-46px", fontSize: "188px", lineHeight: 0, opacity: 0.14, color: tokens.colorBrandForeground1 },
-  inner: {
-    position: "relative",
-    height: "100%",
-    display: "flex",
-    flexDirection: "column",
-    padding: "12px 16px",
-    boxSizing: "border-box",
-  },
+  over: { position: "relative", padding: "12px 16px 0" },
   bars: { display: "flex", gap: "5px" },
   bar: { position: "relative", flex: 1, height: "5px", overflow: "hidden" },
   // 바탕은 채우는 색을 옅게
@@ -70,13 +71,12 @@ const useStyles = makeStyles({
   top: { display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: "44px", marginRight: "-10px", fontSize: tokens.fontSizeBase300, fontWeight: tokens.fontWeightSemibold, fontVariantNumeric: "tabular-nums" },
   iconBtn: { minWidth: "44px", minHeight: "44px" },
   content: {
-    flex: 1,
+    flex: "0 1 auto",
     minHeight: 0,
     display: "flex",
     flexDirection: "column",
-    // safe center: 글이 카드보다 길면 위에서부터 (그냥 center는 위쪽이 잘려 스크롤로도 볼 수 없다). 모르는 브라우저는 center
-    justifyContent: ["center", "safe center"],
-    gap: "10px",
+    gap: "8px",
+    padding: "14px 16px 0",
     overflowY: "auto",
     // 글이 카드보다 길면 아래 끝을 흐려서 밀어 볼 것이 더 있음을 알린다 (여백만큼만 흐려서 다 들어가는 글은 그대로)
     paddingBottom: "14px",
@@ -92,26 +92,18 @@ const useStyles = makeStyles({
   coverDate: { fontSize: "17px" },
   coverTitle: { margin: "-6px 0 6px", fontSize: "36px", lineHeight: "46px", fontWeight: tokens.fontWeightBold },
   coverText: { margin: 0, fontSize: "21px", lineHeight: "35px", fontWeight: tokens.fontWeightSemibold },
-  title: { margin: 0, fontSize: "22px", lineHeight: "31px", fontWeight: tokens.fontWeightBold, "@media (max-height: 600px)": { fontSize: "20px", lineHeight: "27px" } },
-  // 화면이 낮은 휴대폰에서는 한 단계 작게 (되도록 밀지 않고 한 장이 다 보이게)
-  body: {
-    margin: 0,
-    fontSize: "17px",
-    lineHeight: "26px",
-    "@media (max-height: 740px)": { fontSize: "16px", lineHeight: "25px" },
-    "@media (max-height: 600px)": { fontSize: "15px", lineHeight: "22px" },
-  },
-  // 영어는 같은 내용이 한국어·일본어보다 길어서 카드에 들어가게 한 단계 작게
+  // 대부분의 휴대폰(주소창을 뺀 높이 740px 이하)에서는 한 단계 작게: 그림이 보일 자리를 남기고, 되도록 밀지 않고 한 장이 다 보이게
+  title: { margin: 0, fontSize: "22px", lineHeight: "31px", fontWeight: tokens.fontWeightBold, "@media (max-height: 740px)": { fontSize: "20px", lineHeight: "27px" } },
+  body: { margin: 0, fontSize: "17px", lineHeight: "26px", "@media (max-height: 740px)": { fontSize: "15px", lineHeight: "22px" } },
+  // 영어는 같은 내용이 한국어·일본어보다 길어서 큰 화면에서도 작게
   titleEn: { fontSize: "20px", lineHeight: "27px" },
-  bodyEn: { fontSize: "15px", lineHeight: "22px", "@media (max-height: 740px)": { fontSize: "15px", lineHeight: "22px" } },
-  // 일본어는 글자가 넓어 줄 수가 가장 많다. 화면이 낮은 휴대폰에서만 줄인다
-  bodyJa: { "@media (max-height: 740px)": { fontSize: "15px", lineHeight: "22px" } },
+  bodyEn: { fontSize: "15px", lineHeight: "22px" },
   why: { paddingLeft: "14px", borderLeft: `5px solid ${tokens.colorBrandStroke2}` },
   whyLabel: { display: "block", fontWeight: tokens.fontWeightBold },
-  bottom: { display: "flex", alignItems: "center", minHeight: "48px" },
+  bottom: { flexShrink: 0, display: "flex", alignItems: "center", minHeight: "48px", padding: "0 16px 12px" },
   moreBtn: { width: "100%", maxWidth: "none", minHeight: "48px", fontSize: "17px" },
   hint: { fontSize: tokens.fontSizeBase300 },
-  done: { alignItems: "center", gap: "20px", textAlign: "center" },
+  done: { alignItems: "center", gap: "20px", paddingTop: "36px", textAlign: "center" },
   doneText: { margin: 0, maxWidth: "280px", fontSize: "24px", lineHeight: "36px", fontWeight: tokens.fontWeightBold },
   replay: { minHeight: "52px", padding: "0 22px", fontSize: "17px" },
 });
@@ -147,6 +139,8 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
     ],
     [briefing, topics],
   );
+
+  const scenes = useMemo(() => pickScenes(briefing.items.map((x) => topics.get(x.topicId))), [briefing, topics]);
 
   const [idx, setIdx] = useState(0);
   const [userPaused, setUserPaused] = useState(prefersReducedMotion);
@@ -219,8 +213,10 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
 
   const slide = slides[idx];
   const duration = slide.kind === "cover" ? COVER_MS : ITEM_MS;
-  const bg =
-    slide.kind === "cover" || ended ? mesh(STORY_MESH, ended ? 3 : 0) : mesh(NATURE_WASH[slide.topic?.nature ?? "사건"], slide.n);
+  const plain = slide.kind === "cover" || ended;
+  // 토픽이 지워졌으면(90일 지남) 사건으로 본다
+  const nature = (!plain && slide.kind === "item" && slide.topic?.nature) || "사건";
+  const sky = SCENE_TONE[plain ? "정책·법규" : nature].sky;
   const NatureIcon = slide.kind === "item" && slide.topic ? NATURE_ICON[slide.topic.nature] : null;
 
   return (
@@ -247,108 +243,109 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
       <button type="button" tabIndex={-1} style={SR_ONLY} onClick={next}>
         {t.storyNext}
       </button>
-      <div key={`bg-${ended ? "end" : idx}`} className={s.bg} style={{ background: bg }} aria-hidden>
-        {slide.kind === "cover" && <ShieldRegular className={s.emblem} />}
+      <div className={s.art} style={{ backgroundColor: sky }}>
+        <div key={`art-${ended ? "end" : idx}`} className={s.scene} aria-hidden>
+          <Scene nature={nature} parts={ended ? "done" : slide.kind === "cover" ? "cover" : scenes[slide.n - 1]} />
+        </div>
+        <div className={s.over}>
+          {/* 진행 막대 */}
+          <div className={s.bars} aria-hidden>
+            {slides.map((_, i) => (
+              <span key={i} className={s.bar}>
+                <span className={s.track} />
+                {i < idx || (i === idx && ended) ? (
+                  <span className={s.fill} style={{ width: "100%" }} />
+                ) : i === idx ? (
+                  <span
+                    key={`${briefing.date}-${idx}`}
+                    className={mergeClasses(s.fill, s.run)}
+                    style={{ animationDuration: `${duration}ms`, animationPlayState: paused ? "paused" : "running" }}
+                    onAnimationEnd={next}
+                  />
+                ) : null}
+              </span>
+            ))}
+          </div>
+
+          <div className={s.top}>
+            <span>{ended ? "" : slide.kind === "cover" ? t.aiGenerated : `${slide.n} / ${briefing.items.length}`}</span>
+            <Button
+              appearance="transparent"
+              className={s.iconBtn}
+              icon={userPaused ? <PlayRegular /> : <PauseRegular />}
+              aria-label={userPaused ? t.storyPlay : t.storyPause}
+              onClick={() => setUserPaused((v) => !v)}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className={s.inner}>
-        {/* 진행 막대 */}
-        <div className={s.bars} aria-hidden>
-          {slides.map((_, i) => (
-            <span key={i} className={s.bar}>
-              <span className={s.track} />
-              {i < idx || (i === idx && ended) ? (
-                <span className={s.fill} style={{ width: "100%" }} />
-              ) : i === idx ? (
-                <span
-                  key={`${briefing.date}-${idx}`}
-                  className={mergeClasses(s.fill, s.run)}
-                  style={{ animationDuration: `${duration}ms`, animationPlayState: paused ? "paused" : "running" }}
-                  onAnimationEnd={next}
-                />
-              ) : null}
-            </span>
-          ))}
-        </div>
-
-        <div className={s.top}>
-          <span>{ended ? "" : slide.kind === "cover" ? t.aiGenerated : `${slide.n} / ${briefing.items.length}`}</span>
-          <Button
-            appearance="transparent"
-            className={s.iconBtn}
-            icon={userPaused ? <PlayRegular /> : <PauseRegular />}
-            aria-label={userPaused ? t.storyPlay : t.storyPause}
-            onClick={() => setUserPaused((v) => !v)}
-          />
-        </div>
-
-        <div key={`${briefing.date}-${ended ? "end" : idx}`} className={mergeClasses(s.content, ended && s.done)} aria-live={userPaused ? "polite" : "off"}>
-          <span className="sr-only" style={SR_ONLY}>
-            {t.storyPos(idx + 1, slides.length)}
-          </span>
-          {ended ? (
-            <>
-              <p className={s.doneText}>{t.storyDone}</p>
-              <Button
-                appearance="primary"
-                className={s.replay}
-                icon={<ArrowClockwiseRegular />}
-                onClick={() => {
-                  setEnded(false);
-                  setIdx(0);
-                }}
-              >
-                {t.storyReplay}
-              </Button>
-            </>
-          ) : slide.kind === "cover" ? (
-            <>
-              <span className={s.coverDate}>{dateLabel}</span>
-              <h1 className={s.coverTitle}>{t.briefingTitle}</h1>
-              <p className={s.coverText}>
-                <Typewriter text={pendingEn(lang, textOf(lang, briefing.headlineKo, briefing.headlineJa, briefing.headlineEn))} />
-              </p>
-            </>
-          ) : (
-            <>
-              {slide.topic && (
-                <span className={s.natureRow}>
-                  <span className={s.nature} style={{ color: NATURE_TEXT[slide.topic.nature] }}>
-                    {NatureIcon && <NatureIcon style={{ fontSize: 18 }} aria-hidden />}
-                    {tagLabel(lang, slide.topic.nature)}
-                  </span>
-                  <span>
-                    {slide.topic.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} · {t.sourcesCount(slide.topic.sources.length)}
-                  </span>
-                </span>
-              )}
-              <h2 className={mergeClasses(s.title, lang === "en" && s.titleEn)}>{nb(pendingEn(lang, textOf(lang, slide.item.titleKo, slide.item.titleJa, slide.item.titleEn)))}</h2>
-              <p className={mergeClasses(s.body, lang === "en" && s.bodyEn, lang === "ja" && s.bodyJa)}>{nb(pendingEn(lang, textOf(lang, slide.item.bodyKo, slide.item.bodyJa, slide.item.bodyEn)))}</p>
-              <p className={mergeClasses(s.body, s.why, lang === "en" && s.bodyEn, lang === "ja" && s.bodyJa)}>
-                <span className={s.whyLabel}>{t.briefingWhy}</span>
-                {nb(pendingEn(lang, textOf(lang, slide.item.whyKo, slide.item.whyJa, slide.item.whyEn)))}
-              </p>
-            </>
-          )}
-        </div>
-
-        <div className={s.bottom}>
-          {idx === 0 && !ended && <span className={s.hint}>{t.storyHint}</span>}
-          {slide.kind === "item" && slide.topic && !ended && (
+      <div key={`${briefing.date}-${ended ? "end" : idx}`} className={mergeClasses(s.content, ended && s.done)} aria-live={userPaused ? "polite" : "off"}>
+        <span className="sr-only" style={SR_ONLY}>
+          {t.storyPos(idx + 1, slides.length)}
+        </span>
+        {ended ? (
+          <>
+            <p className={s.doneText}>{t.storyDone}</p>
             <Button
               appearance="primary"
-              className={s.moreBtn}
-              icon={<ArrowRightRegular />}
-              iconPosition="after"
+              className={s.replay}
+              icon={<ArrowClockwiseRegular />}
               onClick={() => {
-                setUserPaused(true);
-                onOpen(slide.topic!.id);
+                setEnded(false);
+                setIdx(0);
               }}
             >
-              {t.briefingMore}
+              {t.storyReplay}
             </Button>
-          )}
-        </div>
+          </>
+        ) : slide.kind === "cover" ? (
+          <>
+            <span className={s.coverDate}>{dateLabel}</span>
+            <h1 className={s.coverTitle}>{t.briefingTitle}</h1>
+            <p className={s.coverText}>
+              <Typewriter text={pendingEn(lang, textOf(lang, briefing.headlineKo, briefing.headlineJa, briefing.headlineEn))} />
+            </p>
+          </>
+        ) : (
+          <>
+            {slide.topic && (
+              <span className={s.natureRow}>
+                <span className={s.nature} style={{ color: NATURE_TEXT[slide.topic.nature] }}>
+                  {NatureIcon && <NatureIcon style={{ fontSize: 18 }} aria-hidden />}
+                  {tagLabel(lang, slide.topic.nature)}
+                </span>
+                <span>
+                  {slide.topic.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} · {t.sourcesCount(slide.topic.sources.length)}
+                </span>
+              </span>
+            )}
+            <h2 className={mergeClasses(s.title, lang === "en" && s.titleEn)}>{nb(pendingEn(lang, textOf(lang, slide.item.titleKo, slide.item.titleJa, slide.item.titleEn)))}</h2>
+            <p className={mergeClasses(s.body, lang === "en" && s.bodyEn)}>{nb(pendingEn(lang, textOf(lang, slide.item.bodyKo, slide.item.bodyJa, slide.item.bodyEn)))}</p>
+            <p className={mergeClasses(s.body, s.why, lang === "en" && s.bodyEn)}>
+              <span className={s.whyLabel}>{t.briefingWhy}</span>
+              {nb(pendingEn(lang, textOf(lang, slide.item.whyKo, slide.item.whyJa, slide.item.whyEn)))}
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className={s.bottom}>
+        {idx === 0 && !ended && <span className={s.hint}>{t.storyHint}</span>}
+        {slide.kind === "item" && slide.topic && !ended && (
+          <Button
+            appearance="primary"
+            className={s.moreBtn}
+            icon={<ArrowRightRegular />}
+            iconPosition="after"
+            onClick={() => {
+              setUserPaused(true);
+              onOpen(slide.topic!.id);
+            }}
+          >
+            {t.briefingMore}
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-// 화면 색 점검: 글자가 읽히는지(WCAG AA 4.5:1), 스토리 배경이 한 가지 색으로 칠해지지 않는지.
+// 화면 색 점검: 글자가 읽히는지(WCAG AA 4.5:1), 스토리 그림의 하늘 위 글자가 읽히는지.
 // 색을 바꿀 때 눈으로만 보면 옅은 바탕 위 작은 글자를 놓치기 쉽다.
 //   npm test
 import assert from "node:assert/strict";
@@ -11,10 +11,9 @@ import {
   INK,
   MUTED,
   NATURE_TEXT,
-  NATURE_WASH,
   ON_HEADER_WARN,
   PAPER,
-  STORY_MESH,
+  SCENE_TONE,
   THEME,
   WARN,
 } from "../../src/components/palette";
@@ -50,22 +49,13 @@ test("글자가 바탕에서 4.5:1 이상", () => {
   readable(PAPER, c.accentHover, "버튼 (올렸을 때)");
 });
 
-test("스토리 카드와 상세 패널 머리의 글자", () => {
-  for (const bg of STORY_MESH) {
-    readable(INK, bg, "스토리 첫 장");
-    readable(MUTED, bg, "스토리 첫 장 보조");
+test("성격 표지와 스토리 그림 위의 글자", () => {
+  for (const nature of NATURES) {
+    readable(NATURE_TEXT[nature], PAPER, `${nature} 표지`);
+    readable(INK, SCENE_TONE[nature].sky, `${nature} 그림 위의 숫자`);
+    // 진행 막대는 그림 기준(3:1)
+    readable(c.accent, SCENE_TONE[nature].sky, `${nature} 진행 막대`, 3);
   }
-  for (const nature of NATURES)
-    for (const bg of NATURE_WASH[nature]) {
-      readable(INK, bg, nature);
-      readable(MUTED, bg, `${nature} 보조`);
-      readable(NATURE_TEXT[nature], bg, `${nature} 표지`);
-    }
-});
-
-test("스토리 배경은 서로 다른 색 세 가지", () => {
-  assert.equal(new Set(STORY_MESH).size, 3);
-  for (const nature of NATURES) assert.equal(new Set(NATURE_WASH[nature]).size, 3, nature);
 });
 
 test("경보 색", () => {

@@ -203,6 +203,7 @@ scripts/collect/dedupe.ts   출처가 주소를 바꿔 다시 들어온 같은 �
 src/components/         화면 (React + Fluent 컴포넌트): AppHeader, AppNav, CollectStatus, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
                         theme.ts(palette.ts의 색을 Fluent 토큰으로 바꾸기. 글자 크기·모서리·선은 여기서만 바꾼다)
                         palette.ts(GOV.UK를 따른 색과 위험·성격 색. 화면과 링크 미리보기 이미지가 같이 쓴다)
+                        scene.tsx(스토리 카드와 링크 미리보기 이미지의 그림. 업종 + 공격 유형 조합)
                         motion.ts(Fluent 모션 토큰 기반 애니메이션)
 src/i18n.ts             한/日/英 화면 글자와 태그 라벨
 ```

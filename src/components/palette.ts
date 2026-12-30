@@ -47,39 +47,15 @@ export const NATURE_TEXT: Record<Nature, string> = {
   "업계 동향": MUTED,
 };
 
-// ── 스토리 배경 ──
-// 한 가지 색으로 칠하지 않고 세 가지 색이 번지게 한다. GOV.UK의 파랑·청록·보라·초록·주황·빨강을
-// 옅게 쓰되, 흰색만 섞어 탁해 보이지 않게 한다.
-/** 첫 장·마지막 장: 파랑 → 청록 → 보라 */
-export const STORY_MESH: [string, string, string] = ["#b3d6f7", "#bdece9", "#dcd3fb"];
-
-/** 성격별 번짐 색. 스토리 카드, 상세 패널 머리, 링크 미리보기 이미지가 같은 색을 쓴다. 끝 색은 상단 띠와 이어지는 파랑·청록 */
-export const NATURE_WASH: Record<Nature, [string, string, string]> = {
-  사건: ["#ffd0cd", "#ffe3cc", "#cfe3f8"],
-  "취약점 공지": ["#ffdcbd", "#fff2b3", "#cfe3f8"],
-  "체포·수사": ["#dcd3fb", "#f8d8ec", "#c9e4f9"],
-  "정책·법규": ["#bfdcf8", "#dfe0fc", "#c4eeeb"],
-  "연구·리포트": ["#c2ecd6", "#e6f6c8", "#c3e4f5"],
-  "업계 동향": ["#d3e2ee", "#e9e6f5", "#c9ecea"],
+/**
+ * 성격별 그림의 하늘과 바닥 색 (scene.tsx). 하늘 위에는 진행 막대와 '1 / 5' 글자가 놓인다.
+ * 바닥 색은 상세 패널 맨 위의 띠에도 쓴다
+ */
+export const SCENE_TONE: Record<Nature, { sky: string; floor: string }> = {
+  사건: { sky: "#f9d5d2", floor: "#ca3535" },
+  "취약점 공지": { sky: "#fde3d3", floor: "#f47738" },
+  "체포·수사": { sky: "#e0d9f3", floor: "#54319f" },
+  "정책·법규": { sky: "#d2e2f1", floor: "#1d70b8" },
+  "연구·리포트": { sky: "#cfeae6", floor: "#28a197" },
+  "업계 동향": { sky: "#e3e8ec", floor: "#5b7186" },
 };
-
-// 카드마다 색이 번지는 자리를 옮겨서, 넘길 때 같은 화면으로 보이지 않게 한다
-const SPOTS = [
-  ["12% 8%", "92% 22%", "70% 100%"],
-  ["95% 4%", "0% 60%", "80% 100%"],
-  ["5% 0%", "100% 70%", "10% 100%"],
-  ["60% 0%", "0% 30%", "100% 95%"],
-  ["100% 0%", "20% 100%", "0% 10%"],
-  ["20% 0%", "100% 40%", "30% 100%"],
-];
-
-/** 흰 바탕에 세 가지 색이 번지는 배경 (background 값). 색은 CSS 변수여도 된다 */
-export function mesh([a, b, c]: readonly [string, string, string], spot = 0): string {
-  const [p, q, r] = SPOTS[spot % SPOTS.length];
-  return [
-    `radial-gradient(90% 60% at ${p}, ${a} 0%, transparent 100%)`,
-    `radial-gradient(85% 60% at ${q}, ${b} 0%, transparent 100%)`,
-    `radial-gradient(100% 60% at ${r}, ${c} 0%, transparent 100%)`,
-    PAPER,
-  ].join(", ");
-}
