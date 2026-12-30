@@ -35,7 +35,8 @@ import { useState, type ReactNode } from "react";
 import type { ArticleRef, CveEntry, KevEntry, Topic, VulnData } from "../../shared/types";
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import { fullDateTime, pct, relativeTime, shortDate } from "./format";
-import { EpssMark, NATURE_ICON, NatureMark, natureGradient } from "./marks";
+import { EpssMark, NATURE_ICON, NatureMark } from "./marks";
+import { ACCENT, VIOLET, WARN, natureGradient } from "./palette";
 import { useMotion } from "./motion";
 import { namesOf, safeUrl, sourceLabel, summaryOf, titleOf, vulnTypeOf } from "./text";
 import { shareUrl } from "./share";
@@ -82,9 +83,7 @@ const useStyles = makeStyles({
       width: "32px",
       height: "32px",
       marginRight: "auto",
-      borderRadius: "50%",
-      fontSize: "18px",
-      backgroundColor: "rgba(255,255,255,0.16)",
+      fontSize: "20px",
     },
   },
   mobileOnly: { display: "none", "@media (max-width: 640px)": { display: "inline-flex" } },
@@ -95,21 +94,19 @@ const useStyles = makeStyles({
     marginTop: "4px",
     "@media (max-width: 640px)": { marginTop: "6px" },
   },
-  iconCircle: {
-    width: "44px",
-    height: "44px",
-    borderRadius: "50%",
+  headIcon: {
     display: "flex",
     alignItems: "center",
-    justifyContent: "center",
+    height: "28px",
     flexShrink: 0,
-    fontSize: "22px",
-    color: "#fff",
-    backgroundColor: "rgba(255,255,255,0.16)",
+    fontSize: "24px",
+    color: "rgba(255,255,255,0.85)",
     "@media (max-width: 640px)": { display: "none" },
   },
   headText: { display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 },
   title: {
+    // h2의 브라우저 기본 위아래 여백을 지워 아이콘과 첫 줄을 맞춘다
+    margin: 0,
     overflowWrap: "anywhere",
     lineHeight: "28px",
     "@media (max-width: 640px)": { fontSize: tokens.fontSizeBase500, lineHeight: "26px" },
@@ -232,9 +229,9 @@ const useStyles = makeStyles({
 });
 
 const KIND_COLOR: Record<string, string> = {
-  vendor: tokens.colorPaletteBerryBackground3,
-  cert: tokens.colorPaletteDarkOrangeBackground3,
-  news: tokens.colorBrandBackground,
+  vendor: VIOLET,
+  cert: WARN,
+  news: ACCENT,
 };
 
 type Styles = ReturnType<typeof useStyles>;
@@ -398,7 +395,7 @@ function topicContent(topic: Topic, p: Props, s: Styles, clip: { copied: boolean
   const head = (
     <>
       <div className={s.heading}>
-        <span className={s.iconCircle} aria-hidden>
+        <span className={s.headIcon} aria-hidden>
           <Icon />
         </span>
         <div className={s.headText}>
@@ -614,7 +611,7 @@ function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: S
 
   const head = (
     <div className={s.heading}>
-      <span className={s.iconCircle} aria-hidden>
+      <span className={s.headIcon} aria-hidden>
         {kev ? <ShieldErrorRegular /> : <BugRegular />}
       </span>
       <div className={s.headText}>

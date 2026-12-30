@@ -1,5 +1,4 @@
 import {
-  Badge,
   Button,
   Body1,
   Caption1,
@@ -19,14 +18,18 @@ import { ArrowDownRegular, ArrowUpRegular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import type { CveEntry, KevEntry, Topic, VulnData } from "../../shared/types";
 import { STRINGS, type Lang } from "../i18n";
+import { useNarrowerThan } from "./hooks";
 import { vulnTypeOf } from "./text";
-import { EpssMark } from "./marks";
+import { EpssMark, Flag } from "./marks";
+import { WARN } from "./palette";
 import { PageTitle, usePageStyles } from "./page";
 import { dailyBars, HeroStat, StatGrid, StatTile } from "./Stats";
 
 type SortDir = "ascending" | "descending";
 
 const PAGE = 100;
+/** 표의 모든 칸이 읽히는 가장 좁은 폭. 이보다 좁으면 가로로 밀어야 하므로 목록으로 바꾼다 */
+const TABLE_WIDTH = 900;
 
 const useStyles = makeStyles({
   colDate: { width: "104px" },
@@ -36,9 +39,9 @@ const useStyles = makeStyles({
   colCvss: { width: "84px" },
   colNews: { width: "96px" },
   cell: { paddingTop: "10px", paddingBottom: "10px" },
-  ransom: { marginLeft: "8px" },
+  kevFlag: { display: "inline-flex", marginLeft: "8px" },
   nameCell: { display: "flex", alignItems: "center", gap: "8px", minWidth: 0 },
-  // ── 휴대폰: 표 대신 목록 (가로로 밀지 않아도 한 항목이 다 보이게) ──
+  // ── 표가 다 들어가지 않는 폭(휴대폰·태블릿): 표 대신 목록 (가로로 밀지 않아도 한 항목이 다 보이게) ──
   sortBar: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px", margin: "4px 0 8px" },
   sortLabel: { color: tokens.colorNeutralForeground3, marginRight: "4px" },
   mList: { listStyle: "none", margin: 0, padding: 0 },
@@ -53,6 +56,7 @@ const useStyles = makeStyles({
     cursor: "pointer",
     // 목록 항목(li) 안의 버튼 칸이라 자기 자신은 늘 :last-child다. 마지막 항목인지는 li로 본다
     "li:last-child > &": { borderBottomWidth: 0 },
+    "@media (hover: hover)": { ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover } },
     ":active": { backgroundColor: tokens.colorNeutralBackground1Pressed },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" },
   },
@@ -87,24 +91,15 @@ const useStyles = makeStyles({
     lineHeight: "20px",
     color: tokens.colorNeutralForeground1,
   },
-  // 관련 토픽 수: 알약 모양
   newsCount: {
-    display: "inline-block",
-    minWidth: "22px",
-    padding: "0 7px",
-    borderRadius: tokens.borderRadiusCircular,
-    textAlign: "center",
-    lineHeight: "20px",
-    backgroundColor: tokens.colorBrandBackground2,
-    color: tokens.colorBrandForeground2,
+    fontFamily: tokens.fontFamilyMonospace,
+    color: tokens.colorNeutralForeground1,
     fontWeight: tokens.fontWeightSemibold,
   },
-  // 조치 기한: 임박하면 주황, 지났으면 빨강
+  // 조치 기한: 임박한 것만 노랑. 지난 것은 대부분(9할)이라 색을 쓰면 정작 챙길 것이 묻힌다
   due: { display: "flex", flexDirection: "column", gap: "1px" },
-  dueSoon: { color: tokens.colorPaletteDarkOrangeForeground1, fontWeight: tokens.fontWeightSemibold },
-  dueOver: { color: tokens.colorPaletteRedForeground1, fontWeight: tokens.fontWeightSemibold },
-  // 치명적(CVSS 9.0+)은 진하게
-  cvssCritical: { fontWeight: tokens.fontWeightBold },
+  dueSoon: { color: WARN, fontWeight: tokens.fontWeightSemibold },
+  dueOver: { color: tokens.colorNeutralForeground3 },
 });
 
 /** 목록의 가장 오래된 공개일부터 오늘까지의 날 수 (14~21) */
@@ -150,7 +145,7 @@ function VulnName({ lang, english }: { lang: Lang; english: string }) {
   );
 }
 
-/** 조치 기한: 날짜 + 남은 날 (7일 이내 주황, 지났으면 빨강) */
+/** 조치 기한: 날짜 + 남은 날 (7일 이내만 노랑) */
 function DueCell({ lang, date }: { lang: Lang; date: string }) {
   const s = useStyles();
   const t = STRINGS[lang];
@@ -172,6 +167,8 @@ export function VulnPage(p: Props) {
   const s = useStyles();
   const ps = usePageStyles();
   const t = STRINGS[lang];
+  // 탐색 메뉴를 펴고 접는 데 따라 본문 폭이 달라져서 화면 폭이 아니라 표가 들어갈 자리의 폭으로 정한다
+  const [listRef, compact] = useNarrowerThan<HTMLDivElement>(TABLE_WIDTH + 16);
   const [sort, setSort] = useState<{ key: string; dir: SortDir }>(
     kind === "kev" ? { key: "dateAdded", dir: "descending" } : { key: "cvss", dir: "descending" },
   );
@@ -254,7 +251,7 @@ export function VulnPage(p: Props) {
     },
   });
 
-  // 휴대폰 목록 항목 (표 행과 같은 동작)
+  // 좁은 폭의 목록 항목 (표 행과 같은 동작)
   const itemProps = (id: string) => ({
     className: mergeClasses(s.mItem, id === p.selectedId && s.mSelected),
     "aria-current": id === p.selectedId ? ("true" as const) : undefined,
@@ -312,28 +309,25 @@ export function VulnPage(p: Props) {
           <HeroStat lang={lang} label={t.kevStatNew} sub="CISA KEV" value={summary.kevNew} bars={summary.kevBars} />
           <StatTile
             index={1}
-            color={tokens.colorPaletteRedForeground1}
             label={t.kevStatRansom}
             value={summary.kevRansom}
             sub={t.windowDays(90)}
           />
           <StatTile
             index={2}
-            color={tokens.colorPaletteDarkOrangeForeground1}
+            tone="warn"
             label={t.kevStatDue}
             value={summary.kevDue}
             sub={t.kevStatDueSub(summary.kevOverdue)}
           />
           <StatTile
             index={3}
-            color={tokens.colorPaletteBerryForeground1}
             label={t.statEpssTop}
             value={summary.kevEpss}
             sub={t.statEpssTopSub}
           />
           <StatTile
             index={4}
-            color={tokens.colorPaletteTealForeground2}
             label={t.statNews}
             value={summary.kevNews}
             sub={t.statNewsSub}
@@ -350,28 +344,25 @@ export function VulnPage(p: Props) {
           />
           <StatTile
             index={1}
-            color={tokens.colorPaletteRedForeground1}
+            tone="alert"
             label={t.cveStatCritical}
             value={summary.cveCritical}
             sub={t.cveStatCriticalSub}
           />
           <StatTile
             index={2}
-            color={tokens.colorPaletteBerryForeground1}
             label={t.statEpssTop}
             value={summary.cveEpss}
             sub={t.statEpssTopSub}
           />
           <StatTile
             index={3}
-            color={tokens.colorPaletteDarkOrangeForeground1}
             label={t.cveStatKev}
             value={summary.cveKev}
             sub={t.cveStatKevSub}
           />
           <StatTile
             index={4}
-            color={tokens.colorPaletteTealForeground2}
             label={t.statNews}
             value={summary.cveNews}
             sub={t.statNewsSub}
@@ -395,7 +386,7 @@ export function VulnPage(p: Props) {
         )}
       </div>
 
-      {narrow && count > 0 && (
+      {compact && count > 0 && (
         <div className={s.sortBar} role="group" aria-label={t.sortBy}>
           <Caption1 className={s.sortLabel}>{t.sortBy}</Caption1>
           {(kind === "kev"
@@ -417,7 +408,6 @@ export function VulnPage(p: Props) {
               <Button
                 key={key}
                 size="small"
-                shape="circular"
                 appearance={on ? "primary" : "subtle"}
                 aria-pressed={on}
                 icon={on ? sort.dir === "descending" ? <ArrowDownRegular /> : <ArrowUpRegular /> : undefined}
@@ -431,12 +421,12 @@ export function VulnPage(p: Props) {
         </div>
       )}
 
-      <div className={narrow ? ps.listSurface : ps.tableWrap}>
+      <div ref={listRef} className={compact ? ps.listSurface : ps.tableWrap}>
         {count === 0 ? (
           <div className={ps.empty}>
             <Subtitle1>{t.vulnEmpty}</Subtitle1>
           </div>
-        ) : narrow ? (
+        ) : compact ? (
           <ul className={s.mList} aria-label={kind === "kev" ? t.kevTitle : t.cveTitle}>
             {kind === "kev"
               ? kevVisible.map((k) => (
@@ -447,9 +437,7 @@ export function VulnPage(p: Props) {
                         {k.cveID}
                       </Caption1>
                         {k.ransomware && (
-                          <Badge size="small" appearance="tint" color="danger">
-                            {t.ransomware}
-                          </Badge>
+                          <Flag tone="alert">{t.ransomware}</Flag>
                         )}
                       </span>
                       <Caption1 className={s.mDate}>{k.dateAdded}</Caption1>
@@ -486,9 +474,7 @@ export function VulnPage(p: Props) {
                         {c.id}
                       </Caption1>
                         {c.inKev && (
-                          <Badge size="small" appearance="filled" color="danger">
-                            KEV
-                          </Badge>
+                          <Flag tone="alert">KEV</Flag>
                         )}
                       </span>
                       <Caption1 className={s.mDate}>{c.published.slice(0, 10)}</Caption1>
@@ -506,14 +492,7 @@ export function VulnPage(p: Props) {
                         {c.cvss != null && (
                           <span style={{ display: "inline-flex", alignItems: "center" }}>
                             <Caption1 className={s.mKey}>{t.colCvss}</Caption1>
-                            <Badge
-                              appearance={c.cvss >= 9 ? "filled" : "tint"}
-                              color={c.cvss >= 9 ? "danger" : "warning"}
-                              size="small"
-                              className={c.cvss >= 9 ? s.cvssCritical : undefined}
-                            >
-                              {c.cvss.toFixed(1)}
-                            </Badge>
+                            <Flag mono tone={c.cvss >= 9 ? "alert" : undefined}>{c.cvss.toFixed(1)}</Flag>
                           </span>
                         )}
                         <Caption1>
@@ -536,7 +515,7 @@ export function VulnPage(p: Props) {
             size="small"
             sortable
             aria-label={t.kevTitle}
-            style={{ tableLayout: "fixed", minWidth: narrow ? 640 : 900 }}
+            style={{ tableLayout: "fixed", minWidth: TABLE_WIDTH }}
           >
             <TableHeader>
               <TableRow>
@@ -577,9 +556,7 @@ export function VulnPage(p: Props) {
                     <span className={s.nameCell}>
                       <VulnName lang={lang} english={k.vulnerabilityName} />
                       {k.ransomware && (
-                        <Badge size="small" appearance="tint" color="danger">
-                          {t.ransomware}
-                        </Badge>
+                        <Flag tone="alert">{t.ransomware}</Flag>
                       )}
                     </span>
                   </TableCell>
@@ -601,7 +578,7 @@ export function VulnPage(p: Props) {
             size="small"
             sortable
             aria-label={t.cveTitle}
-            style={{ tableLayout: "fixed", minWidth: narrow ? 640 : 900 }}
+            style={{ tableLayout: "fixed", minWidth: TABLE_WIDTH }}
           >
             <TableHeader>
               <TableRow>
@@ -629,9 +606,7 @@ export function VulnPage(p: Props) {
                       {c.id}
                     </Caption1>
                     {c.inKev && (
-                      <Badge className={s.ransom} size="small" appearance="filled" color="danger">
-                        KEV
-                      </Badge>
+                      <span className={s.kevFlag}><Flag tone="alert">KEV</Flag></span>
                     )}
                   </TableCell>
                   <TableCell className={ps.nowrap}>
@@ -639,14 +614,7 @@ export function VulnPage(p: Props) {
                   </TableCell>
                   <TableCell>
                     {c.cvss != null ? (
-                      <Badge
-                        appearance={c.cvss >= 9 ? "filled" : "tint"}
-                        color={c.cvss >= 9 ? "danger" : "warning"}
-                        size="medium"
-                        className={c.cvss >= 9 ? s.cvssCritical : undefined}
-                      >
-                        {c.cvss.toFixed(1)}
-                      </Badge>
+                      <Flag mono tone={c.cvss >= 9 ? "alert" : undefined}>{c.cvss.toFixed(1)}</Flag>
                     ) : (
                       <Caption1>–</Caption1>
                     )}

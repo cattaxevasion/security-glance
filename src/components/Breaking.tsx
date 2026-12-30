@@ -21,7 +21,7 @@ export function breakingTopics(topics: Topic[], now = Date.now()): Topic[] {
 }
 
 
-import { ALERT } from "./theme";
+import { ALERT } from "./palette";
 
 const useStyles = makeStyles({
   bar: {
@@ -34,7 +34,6 @@ const useStyles = makeStyles({
     font: "inherit",
     textAlign: "left",
     color: tokens.colorNeutralForeground1,
-    fontFamily: tokens.fontFamilyMonospace,
     cursor: "pointer",
     position: "relative",
     zIndex: 1,

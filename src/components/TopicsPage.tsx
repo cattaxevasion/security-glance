@@ -33,7 +33,7 @@ import type { View } from "./AppNav";
 import { FilterPill } from "./FilterPill";
 import { dayKey, dayLabel, shortDate, timeOfDay } from "./format";
 import { useStoredFlag } from "./hooks";
-import { FreshMark, NatureMark, NatureTile, SourceAvatars } from "./marks";
+import { Flag, FreshMark, NatureIcon, NatureMark } from "./marks";
 import { stagger, useMotion } from "./motion";
 import { PageTitle, usePageStyles } from "./page";
 import { namesOf, sourceLabel, summaryOf, titleOf } from "./text";
@@ -111,8 +111,8 @@ const useStyles = makeStyles({
     cursor: "pointer",
     transitionProperty: "background-color",
     transitionDuration: tokens.durationFaster,
-    gridTemplateColumns: "32px 1fr",
-    "@media (min-width: 641px)": { gridTemplateColumns: "40px 1fr 20px", padding: "16px 12px" },
+    gridTemplateColumns: "20px 1fr",
+    "@media (min-width: 641px)": { gridTemplateColumns: "20px 1fr 20px", padding: "16px 12px" },
     ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" },
   },
@@ -133,6 +133,7 @@ const useStyles = makeStyles({
   body: { minWidth: 0 },
   title: {
     display: "-webkit-box",
+    maxWidth: "920px",
     WebkitLineClamp: "2",
     WebkitBoxOrient: "vertical",
     overflow: "hidden",
@@ -144,6 +145,7 @@ const useStyles = makeStyles({
   },
   summary: {
     display: "-webkit-box",
+    maxWidth: "920px",
     WebkitLineClamp: "2",
     WebkitBoxOrient: "vertical",
     overflow: "hidden",
@@ -178,16 +180,6 @@ const useStyles = makeStyles({
     "@media (min-width: 641px)": { display: "block" },
   },
   chevronOn: { opacity: 1, transform: "none" },
-  priority: {
-    display: "inline-flex",
-    alignItems: "center",
-    height: "18px",
-    padding: "0 6px",
-    borderRadius: tokens.borderRadiusSmall,
-    backgroundColor: tokens.colorPaletteRedBackground1,
-    color: tokens.colorPaletteRedForeground1,
-    fontWeight: tokens.fontWeightSemibold,
-  },
 });
 
 interface Props {
@@ -362,21 +354,19 @@ export function TopicsPage(p: Props) {
       label: t.kpiRansom,
       sub: t.kpiRansomSub,
       value: kpi.ransom,
-      color: tokens.colorPaletteBerryForeground1,
       go: () => set({ days: 7, attack: ["랜섬웨어"], sector: [], nature: [] }),
     },
     {
       label: t.kpiKev,
       sub: t.kpiKevSub,
       value: kpi.kev,
-      color: tokens.colorPaletteDarkOrangeForeground1,
       go: () => p.onGo("kev"),
     },
     {
       label: t.kpiCritical,
       sub: t.kpiCriticalSub,
       value: kpi.critical,
-      color: tokens.colorPaletteRedForeground1,
+      tone: "alert" as const,
       go: () => p.onGo("cve"),
     },
   ];
@@ -385,7 +375,7 @@ export function TopicsPage(p: Props) {
   const hourLabel = (start: number) => `${hourFmt.format(start)}–${hourFmt.format(start + 2 * 3600_000)}`;
 
   return (
-    <div className={mergeClasses(ps.page, ps.reading)}>
+    <div className={ps.page}>
       <PageTitle>{p.title}</PageTitle>
 
       <button className={s.overviewToggle} onClick={() => setOverviewOpen(!overviewOpen)} aria-expanded={overviewOpen}>
@@ -409,7 +399,7 @@ export function TopicsPage(p: Props) {
               label={k.label}
               value={k.value}
               sub={k.sub}
-              color={k.color!}
+              tone={k.tone}
               onClick={k.go}
             />
           ))}
@@ -558,21 +548,20 @@ export function TopicsPage(p: Props) {
                         }
                       }}
                     >
-                      <NatureTile nature={n.nature} size={narrow ? 22 : 40} bare={narrow} />
+                      <NatureIcon nature={n.nature} />
                       <div className={s.body}>
                         <div className={s.title}>{nb(title(n))}</div>
                         {summary(n) && <div className={s.summary}>{nb(summary(n))}</div>}
                         <div className={s.meta}>
                           {isFresh(n, p.lastVisit) && <FreshMark lang={lang} />}
-                          {n.importance >= PRIORITY_THRESHOLD && <span className={s.priority}>{t.priority}</span>}
+                          {n.importance >= PRIORITY_THRESHOLD && <Flag tone="alert">{t.priority}</Flag>}
                           <time dateTime={n.lastUpdated}>
                             {p.sort === "important" ? shortDate(lang, n.lastUpdated) : timeOfDay(lang, n.lastUpdated)}
                           </time>
                           <NatureMark nature={n.nature} lang={lang} className={s.metaNature} />
                           {p.showRegion && <span>{n.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")}</span>}
                           {n.sources.length > 1 ? (
-                            <span className={s.metaIcon}>
-                              <SourceAvatars sources={n.sources.map((x) => sourceLabel(lang, x))} />
+                            <span>
                               {t.sourcesCount(n.sources.length)} · {sourcesText(n)}
                             </span>
                           ) : (

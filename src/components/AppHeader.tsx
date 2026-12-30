@@ -28,10 +28,11 @@ import {
 import type { Meta } from "../../shared/types";
 import { LANG_NAMES, REGION_LABELS, STRINGS, type Lang } from "../i18n";
 import { fullDateTime, relativeTime } from "./format";
+import { WARN } from "./palette";
 import { sourceLabel } from "./text";
 
 const useStyles = makeStyles({
-  // 터미널 상태 줄: 검은 바 + 고정폭 글꼴. Safari 상단 바 색(theme-color)도 이 바탕색과 맞춰 index.astro에 둔다.
+  // 터미널 상태 줄: 검은 바. Safari 상단 바 색(theme-color)도 이 바탕색과 맞춰 index.astro에 둔다.
   bar: {
     height: "48px",
     flexShrink: 0,
@@ -45,9 +46,8 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     color: tokens.colorNeutralForeground1,
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    fontFamily: tokens.fontFamilyMonospace,
     zIndex: 2,
-    "& .fui-Button": { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightRegular },
+    "& .fui-Button": { fontWeight: tokens.fontWeightRegular },
   },
   left: { display: "flex", alignItems: "center", gap: "4px", minWidth: 0 },
   onBrand: {
@@ -59,6 +59,7 @@ const useStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     gap: "8px",
+    fontFamily: tokens.fontFamilyMonospace,
     fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightBold,
     whiteSpace: "nowrap",
@@ -77,25 +78,26 @@ const useStyles = makeStyles({
   search: {
     width: "100%",
     maxWidth: "520px",
-    fontFamily: tokens.fontFamilyMonospace,
     backgroundColor: tokens.colorNeutralBackground5,
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     borderRadius: tokens.borderRadiusMedium,
-    "& input": { fontFamily: tokens.fontFamilyMonospace, fontSize: tokens.fontSizeBase200 },
+    "& input": { fontSize: tokens.fontSizeBase200 },
     "& input::placeholder": { color: tokens.colorNeutralForeground3 },
   },
-  prompt: { color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightBold },
+  prompt: { fontFamily: tokens.fontFamilyMonospace, color: tokens.colorBrandForeground1, fontWeight: tokens.fontWeightBold },
   right: { display: "flex", alignItems: "center", gap: "2px" },
-  // 수집 상태 표시등 (정상: 초록, 실패한 출처 있음: 빨강, 새 글이 끊긴 출처 있음: 주황)
+  // 수집 상태 표시등 (정상: 초록, 실패한 출처 있음: 빨강, 새 글이 끊긴 출처 있음: 노랑)
   led: { width: "8px", height: "8px", borderRadius: "50%", flexShrink: 0, backgroundColor: tokens.colorBrandForeground1 },
   ledBad: { backgroundColor: tokens.colorPaletteRedForeground1 },
-  ledQuiet: { backgroundColor: tokens.colorStatusWarningForeground1 },
+  ledQuiet: { backgroundColor: WARN },
+  // 표시등이 초록이 아닐 때 그 이유. 폭이 모자라면 숨기고, 눌러서 여는 목록 맨 위에서 알려준다
+  ledNote: { marginLeft: "10px", fontSize: tokens.fontSizeBase200, "@media (max-width: 1023px)": { display: "none" } },
   status: { display: "flex", flexDirection: "column", gap: "8px", minWidth: "260px" },
   statusRow: { display: "flex", alignItems: "center", gap: "8px" },
   ok: { color: tokens.colorBrandForeground1, flexShrink: 0 },
   bad: { color: tokens.colorPaletteRedForeground1, flexShrink: 0 },
   muted: { color: tokens.colorNeutralForeground3 },
-  stale: { color: tokens.colorStatusWarningForeground1 },
+  stale: { color: WARN },
 });
 
 interface Props {
@@ -213,6 +215,11 @@ export function AppHeader({
                   .join(" · ")}
               >
                 {narrow ? null : t.updated(relativeTime(lang, meta.updatedAt))}
+                {!narrow && failed.length > 0 ? (
+                  <span className={mergeClasses(s.bad, s.ledNote)}>{t.failedShort(failed.length)}</span>
+                ) : !narrow && quiet.length > 0 ? (
+                  <span className={mergeClasses(s.stale, s.ledNote)}>{t.quietShort(quiet.length)}</span>
+                ) : null}
               </Button>
             </PopoverTrigger>
             <PopoverSurface aria-label={t.navStatus}>
@@ -220,6 +227,16 @@ export function AppHeader({
                 <Body1>
                   <b>{t.lastCollected}</b> {fullDateTime(lang, meta.updatedAt)}
                 </Body1>
+                {failed.length > 0 && (
+                  <Caption1 className={s.bad}>
+                    {t.sourcesFailed(failed.map((x) => sourceLabel(lang, x.name)).join(", "))}
+                  </Caption1>
+                )}
+                {quiet.length > 0 && (
+                  <Caption1 className={s.stale}>
+                    {t.sourcesQuiet(quiet.map((x) => sourceLabel(lang, x.name)).join(", "))}
+                  </Caption1>
+                )}
                 <Divider />
                 {meta.sources.map((src) => (
                   <div key={src.id} className={s.statusRow}>

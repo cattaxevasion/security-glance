@@ -1,5 +1,6 @@
-// 토픽 링크 미리보기 이미지 만들기 (B안: 성격 색 전체 배경 + 큰 흰 제목). 사이트 빌드 전에 돈다.
+// 토픽 링크 미리보기 이미지 만들기 (화면과 같은 터미널 디자인: 검은 바탕에 성격 색을 옅게 + 큰 흰 제목). 사이트 빌드 전에 돈다.
 //   npm run og
+//   npm run og -- site   사이트 기본 이미지(public/og.png)만 다시 그린다. 디자인을 바꿨을 때 한 번 돌려 커밋한다
 // 같은 내용(해시)이면 .og-cache에서 그대로 복사하고 다시 그리지 않는다 (Actions에서는 실행 사이에 캐시로 유지).
 import { Resvg } from "@resvg/resvg-js";
 import { appendFile, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -9,7 +10,8 @@ import satori from "satori";
 import sharp from "sharp";
 import type { ReactNode } from "react";
 import type { Topic } from "../../shared/types";
-import type { Lang } from "../../src/i18n";
+import { ACCENT, LINE, NATURE_TEXT, SURFACE, natureGradient } from "../../src/components/palette";
+import { STRINGS, type Lang } from "../../src/i18n";
 import { ogHash, ogText, type OgText } from "../../src/share/og";
 import { buildTopics } from "../../src/share/topics";
 
@@ -17,18 +19,13 @@ const OUT = "public/og";
 const CACHE = ".og-cache";
 /** 한 실행에 새로 그리는 최대 수 (한 장 약 0.2초) */
 const MAX_DRAW = Number(process.env.OG_MAX_DRAW ?? 150);
-const FONT = "node_modules/pretendard/dist/public/static";
-const FONT_JP = "node_modules/pretendard-jp/dist/public/static";
-
-// 성격별 배경 (사이트 카드 머리띠와 같은 색)
-const STOPS: Record<Topic["nature"], [string, string, string]> = {
-  사건: ["#6e0811", "#a4262c", "#6b1f6f"],
-  "취약점 공지": ["#7a2d00", "#b4400b", "#8a1f2a"],
-  "체포·수사": ["#4b1048", "#8b2a85", "#3d2a8a"],
-  "정책·법규": ["#0c2f5e", "#1b5aa6", "#2f3e8f"],
-  "연구·리포트": ["#00413f", "#0b6a66", "#0f4c7a"],
-  "업계 동향": ["#303030", "#424242", "#4a4a4a"],
-};
+const FONTS = "node_modules/@fontsource";
+/**
+ * 화면과 같은 글꼴. 앞에서부터 글자가 있는 글꼴로 그린다: 라틴 → 화면 언어 → 다른 언어.
+ * Plex에 없는 기호(물결표·별표 같은 것)는 맨 뒤의 Pretendard가 받는다. satori는 woff2를 읽지 못해 woff를 쓴다.
+ */
+const SANS = { ko: "PL, PX, PK, PJ, F", ja: "PL, PX, PJ, PK, F", en: "PL, PX, PK, PJ, F" };
+const MONO = "M";
 
 /** 성격 아이콘 (선 그림, 24 기준) */
 function Icon({ nature, size }: { nature: Topic["nature"]; size: number }) {
@@ -87,19 +84,9 @@ function Icon({ nature, size }: { nature: Topic["nature"]; size: number }) {
   }
 }
 
-function Logo({ size, stroke }: { size: number; stroke: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32">
-      <path d="M16 2 4 6.5v8.2c0 7.4 5 13.4 12 15.3 7-1.9 12-7.9 12-15.3V6.5L16 2Z" fill="#fff" />
-      <circle cx="16" cy="15" r="5.5" fill="none" stroke={stroke} strokeWidth="2.4" />
-      <path d="m20 19 4 4" stroke={stroke} strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 // ── 제목 줄 나누기 ──
 // satori는 한국어를 숫자와 한글 사이(1,118|만)에서 끊고, 일본어는 줄바꿈 허용 문자를 무시해서 직접 줄을 나눈다.
-// 글자 폭은 Pretendard 굵은 글씨 기준으로 어림잡고, 넘칠 때를 대비해 3% 여유를 둔다.
+// 글자 폭은 IBM Plex Sans 굵은 글씨를 잰 평균으로 어림잡고, 넘칠 때를 대비해 3% 여유를 둔다.
 const HIRAGANA = new RegExp(`^[${String.fromCharCode(0x3041)}-${String.fromCharCode(0x309f)}]+$`);
 const CLOSING = new RegExp(`^[${String.fromCharCode(0x3001, 0x3002, 0x30fb, 0x300d, 0x300f, 0xff09)}),.]+$`);
 const jaWords = new Intl.Segmenter("ja", { granularity: "word" });
@@ -108,12 +95,13 @@ const TITLE_WIDTH = 1060 * 0.97;
 
 /** 글자 하나의 폭 (em) */
 function charWidth(ch: string): number {
-  if (/\p{Script=Hangul}/u.test(ch)) return 0.93;
-  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(ch) || ch.charCodeAt(0) >= 0x3000) return 1;
-  if (ch === " ") return 0.26;
+  if (/\p{Script=Hangul}/u.test(ch)) return 0.9;
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(ch) || ch.charCodeAt(0) >= 0x2014) return 1;
+  if (ch === " ") return 0.24;
   if (/[A-Z]/.test(ch)) return 0.68;
-  if (/[a-z0-9]/.test(ch)) return 0.58;
-  return 0.34;
+  if (/[0-9]/.test(ch)) return 0.6;
+  if (/[a-z]/.test(ch)) return 0.53;
+  return 0.38;
 }
 const widthOf = (s: string) => [...s].reduce((a, ch) => a + charWidth(ch), 0);
 
@@ -166,29 +154,8 @@ export function layoutTitle(lang: Lang, title: string): { size: number; lines: s
   return { size, lines };
 }
 
-function Chip({ children, strong, ink }: { children: ReactNode; strong?: boolean; ink?: string }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        fontSize: 24,
-        fontWeight: 700,
-        padding: "8px 18px",
-        borderRadius: 999,
-        backgroundColor: strong ? "#fff" : "rgba(255,255,255,0.16)",
-        color: strong ? ink : "#fff",
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Card({ x }: { x: OgText }) {
-  const [a, b, c] = STOPS[x.nature];
-  const title = layoutTitle(x.lang, x.title);
+/** 창 모양 틀: 위에 사이트 이름 줄, 가운데 내용, 아래에 주소와 커서 */
+function Frame({ lang, right, background, children }: { lang: Lang; right?: string; background: string; children: ReactNode }) {
   return (
     <div
       style={{
@@ -196,29 +163,57 @@ function Card({ x }: { x: OgText }) {
         height: 630,
         display: "flex",
         flexDirection: "column",
-        position: "relative",
-        padding: "60px 70px 48px",
         color: "#fff",
-        fontFamily: x.lang === "ja" ? "PJ" : "P",
-        backgroundImage: [
-          "radial-gradient(700px 360px at 100% 0%, rgba(255,255,255,0.14), rgba(255,255,255,0) 60%)",
-          "radial-gradient(600px 300px at 0% 100%, rgba(0,0,0,0.28), rgba(0,0,0,0) 60%)",
-          `linear-gradient(125deg, ${a} 0%, ${b} 55%, ${c} 100%)`,
-        ].join(", "),
+        fontFamily: SANS[lang],
+        backgroundColor: SURFACE.panel,
+        backgroundImage: background,
       }}
     >
-      <div style={{ position: "absolute", right: -40, bottom: -60, opacity: 0.1, display: "flex", color: "#fff" }}>
-        <Icon nature={x.nature} size={420} />
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          height: 84,
+          padding: "0 70px",
+          backgroundColor: SURFACE.panel,
+          borderBottom: `2px solid ${LINE.strong}`,
+          fontFamily: MONO,
+          fontSize: 28,
+        }}
+      >
+        <div style={{ display: "flex", color: ACCENT, fontWeight: 700 }}>&gt; security-glance</div>
+        {right && <div style={{ display: "flex", marginLeft: "auto", color: "#9CA3AF" }}>{right}</div>}
       </div>
-      <div style={{ display: "flex", gap: 12 }}>
-        <Chip strong ink={b}>
-          <Icon nature={x.nature} size={26} />
+      {children}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          padding: "0 70px 44px",
+          fontFamily: MONO,
+          fontSize: 24,
+          color: "#9CA3AF",
+        }}
+      >
+        glance.hwaniww.com
+        <div style={{ width: 14, height: 28, marginLeft: 10, backgroundColor: ACCENT }} />
+      </div>
+    </div>
+  );
+}
+
+function Card({ x }: { x: OgText }) {
+  const title = layoutTitle(x.lang, x.title);
+  return (
+    <Frame lang={x.lang} right={x.date} background={natureGradient(x.nature, 125)}>
+      <div style={{ display: "flex", alignItems: "center", gap: 22, padding: "44px 70px 0", fontSize: 28 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, fontWeight: 700, color: NATURE_TEXT[x.nature] }}>
+          <Icon nature={x.nature} size={32} />
           {x.natureLabel}
-        </Chip>
-        <Chip>{x.regions}</Chip>
-        <Chip>{x.sources}</Chip>
+        </div>
+        <div style={{ display: "flex", color: "#C9D1D9" }}>{`${x.regions} · ${x.sources}`}</div>
       </div>
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 70px" }}>
         {title.lines.map((line, i) => (
           <div
             key={i}
@@ -226,8 +221,8 @@ function Card({ x }: { x: OgText }) {
               display: "block",
               maxWidth: 1060,
               fontSize: title.size,
-              lineHeight: 1.24,
-              fontWeight: 800,
+              lineHeight: 1.28,
+              fontWeight: 700,
               whiteSpace: "nowrap",
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -237,26 +232,57 @@ function Card({ x }: { x: OgText }) {
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 25, fontWeight: 600 }}>
-        <Logo size={36} stroke={b} />
-        Security Glance
-        <div style={{ marginLeft: "auto", opacity: 0.8, fontWeight: 500 }}>{x.date}</div>
+    </Frame>
+  );
+}
+
+/** 사이트 기본 이미지: 첫 화면 링크와, 아직 이미지를 못 그린 토픽이 쓴다. 누가 볼지 몰라 세 언어를 다 적는다 */
+function SiteCard() {
+  return (
+    <Frame lang="ko" background={natureGradient("연구·리포트", 125)}>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 70px" }}>
+        <div style={{ display: "flex", fontSize: 62, lineHeight: 1.3, fontWeight: 700 }}>{STRINGS.ko.siteTagline}</div>
+        <div style={{ display: "flex", marginTop: 26, fontSize: 34, color: "#C9D1D9", fontFamily: SANS.ja }}>
+          {STRINGS.ja.siteTagline}
+        </div>
+        <div style={{ display: "flex", marginTop: 12, fontSize: 34, color: "#C9D1D9" }}>{STRINGS.en.siteTagline}</div>
       </div>
-    </div>
+    </Frame>
   );
 }
 
 async function main() {
   const started = Date.now();
-  const font = (dir: string, file: string) => readFile(join(dir, file));
+  const plex = async (name: string, pkg: string, subset: string) =>
+    Promise.all(
+      ([400, 700] as const).map(async (weight) => ({
+        name,
+        weight,
+        data: await readFile(join(FONTS, pkg, "files", `${pkg}-${subset}-${weight}-normal.woff`)),
+      })),
+    );
   const fonts = [
-    { name: "P", data: await font(FONT, "Pretendard-SemiBold.otf"), weight: 600 as const },
-    { name: "P", data: await font(FONT, "Pretendard-Bold.otf"), weight: 700 as const },
-    { name: "P", data: await font(FONT, "Pretendard-ExtraBold.otf"), weight: 800 as const },
-    { name: "PJ", data: await font(FONT_JP, "PretendardJP-SemiBold.otf"), weight: 600 as const },
-    { name: "PJ", data: await font(FONT_JP, "PretendardJP-Bold.otf"), weight: 700 as const },
-    { name: "PJ", data: await font(FONT_JP, "PretendardJP-ExtraBold.otf"), weight: 800 as const },
+    ...(await plex("PL", "ibm-plex-sans", "latin")),
+    ...(await plex("PX", "ibm-plex-sans", "latin-ext")),
+    ...(await plex("PK", "ibm-plex-sans-kr", "korean")),
+    ...(await plex("PJ", "ibm-plex-sans-jp", "japanese")),
+    ...(await plex("M", "jetbrains-mono", "latin")),
+    {
+      name: "F",
+      weight: 700 as const,
+      data: await readFile("node_modules/pretendard-jp/dist/public/static/PretendardJP-Bold.otf"),
+    },
   ];
+  const draw = async (card: ReactNode) => {
+    const svg = await satori(card, { width: 1200, height: 630, fonts });
+    return new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng();
+  };
+
+  if (process.argv[2] === "site") {
+    await writeFile("public/og.png", await sharp(await draw(<SiteCard />)).png({ palette: true }).toBuffer());
+    console.log("public/og.png");
+    return;
+  }
 
   await rm(OUT, { recursive: true, force: true });
   await mkdir(join(OUT, "ko"), { recursive: true });
@@ -294,8 +320,7 @@ async function main() {
         skipped++;
         continue;
       }
-      const svg = await satori(<Card x={x} />, { width: 1200, height: 630, fonts });
-      const png = new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng();
+      const png = await draw(<Card x={x} />);
       await writeFile(hit, await sharp(png).jpeg({ quality: 84, mozjpeg: true }).toBuffer());
       await copyFile(hit, dest);
       drawn++;

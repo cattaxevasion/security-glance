@@ -6,10 +6,9 @@ export const usePageStyles = makeStyles({
   page: {
     padding: "24px 16px 48px",
     "@media (min-width: 641px)": { padding: "28px 32px 48px" },
-    maxWidth: "1600px",
+    // 모든 화면이 같은 폭: 메뉴를 옮겨 다녀도 오른쪽 끝이 들쭉날쭉하지 않게 (긴 글은 각 목록에서 따로 줄인다)
+    maxWidth: "1280px",
   },
-  /** 기사 목록은 한 줄이 너무 길어지지 않게 폭을 제한한다 */
-  reading: { maxWidth: "1040px" },
   /** 캔버스 위에 올리는 카드 면. 휴대폰에서는 모서리·그림자 없이 화면 폭 전체를 쓰는 띠 (회색 틈으로 구분) */
   surface: {
     backgroundColor: tokens.colorNeutralBackground1,
@@ -55,9 +54,10 @@ export const usePageStyles = makeStyles({
     color: tokens.colorNeutralForeground3,
     paddingLeft: "4px",
     whiteSpace: "nowrap",
-    fontFamily: tokens.fontFamilyMonospace,
+    fontVariantNumeric: "tabular-nums",
   },
-  pageSearch: { width: "100%", marginTop: "12px" },
+  // 휴대폰에서만 쓰는 검색칸이라 손가락으로 누르기 좋은 높이로
+  pageSearch: { width: "100%", maxWidth: "none", minHeight: "40px", marginTop: "12px" },
   filters: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", marginBottom: "12px" },
   tableWrap: {
     overflowX: "auto",
@@ -65,10 +65,9 @@ export const usePageStyles = makeStyles({
     borderRadius: tokens.borderRadiusXLarge,
     boxShadow: tokens.shadow4,
     padding: "4px 8px",
-    // 표 머리는 작은 고정폭 라벨
+    // 표 머리는 작은 라벨
     "& .fui-TableHeaderCell": {
-      fontFamily: tokens.fontFamilyMonospace,
-      fontSize: tokens.fontSizeBase100,
+      fontSize: tokens.fontSizeBase200,
       color: tokens.colorNeutralForeground4,
     },
     "@media (max-width: 640px)": {

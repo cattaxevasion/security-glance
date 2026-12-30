@@ -33,18 +33,6 @@ export const useMotion = makeStyles({
     animationFillMode: "both",
     [REDUCED]: { animationName: "none" },
   },
-  /** 최근 24시간 표시용 점: 천천히 숨쉬듯 */
-  pulse: {
-    animationName: {
-      "0%": { boxShadow: `0 0 0 0 ${tokens.colorPaletteRedBorder2}` },
-      "70%": { boxShadow: "0 0 0 6px transparent" },
-      "100%": { boxShadow: "0 0 0 0 transparent" },
-    },
-    animationDuration: "2s",
-    animationTimingFunction: tokens.curveEasyEase,
-    animationIterationCount: 3,
-    [REDUCED]: { animationName: "none" },
-  },
 });
 
 /** 목록 순차 등장 지연: 처음 몇 개만 계단식으로, 나머지는 바로 */

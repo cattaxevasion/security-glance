@@ -4,7 +4,7 @@ import type { Topic } from "../../shared/types";
 import type { Lang } from "../i18n";
 import { existsSync } from "node:fs";
 import { summaryOf, titleOf } from "../components/text";
-import { ogFile } from "./og";
+import { OG_SITE, ogFile } from "./og";
 
 interface Props {
   topic: Topic;
@@ -19,7 +19,7 @@ const description = summaryOf(lang, topic).slice(0, 2).join(" ");
 const target = `${base}?sel=${encodeURIComponent(topic.id)}&lang=${lang}`;
 // 토픽 미리보기 이미지 (scripts/og가 빌드 전에 만든다). 아직 못 만든 토픽은 사이트 기본 이미지
 const og = ogFile(lang, topic);
-const image = existsSync(`public/${og}`) ? og : "og.png";
+const image = existsSync(`public/${og}`) ? og : OG_SITE;
 ---
 
 <!doctype html>

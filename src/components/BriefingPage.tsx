@@ -26,8 +26,8 @@ import type { Briefing, Topic, VulnData } from "../../shared/types";
 import { LOCALE, REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import type { View } from "./AppNav";
 import { relativeTime, timeOfDay } from "./format";
-import { NATURE_ICON, NATURE_TEXT } from "./marks";
-import { ACCENT, ALERT, WARN } from "./theme";
+import { NATURE_ICON } from "./marks";
+import { ACCENT, ALERT, NATURE_TEXT, VIOLET, WARN } from "./palette";
 import { stagger, useMotion } from "./motion";
 import { usePageStyles } from "./page";
 import { namesOf, pendingEn, textOf, titleOf } from "./text";
@@ -40,7 +40,6 @@ import { BreakingBar } from "./Breaking";
 const BriefingStories = lazy(() => import("./BriefingStories").then((m) => ({ default: m.BriefingStories })));
 
 const useStyles = makeStyles({
-  page: { maxWidth: "1320px" },
   // 휴대폰: 속보 띠·스토리가 헤더 바로 아래부터 화면 폭 전체로
   pageFlush: { paddingTop: 0 },
   // ── 머리 패널: 속보 줄 + 파일 경로 모양 라벨 + 큰 헤드라인 ──
@@ -61,24 +60,23 @@ const useStyles = makeStyles({
     alignItems: "center",
     justifyContent: "space-between",
     gap: "8px",
-    fontFamily: tokens.fontFamilyMonospace,
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground3,
-    "& .fui-Button": { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightRegular },
+    "& .fui-Button": { fontWeight: tokens.fontWeightRegular },
   },
   aiChip: { display: "inline-flex", alignItems: "center", gap: "8px" },
+  path: { fontFamily: tokens.fontFamilyMonospace },
   led: { width: "8px", height: "8px", borderRadius: "50%", backgroundColor: tokens.colorBrandForeground1 },
   heroDate: { marginLeft: "10px" },
   // 화면 제목은 작은 프롬프트 줄로, 헤드라인이 가장 크게
   heroTitle: {
     position: "relative",
     margin: "18px 0 8px",
-    fontFamily: tokens.fontFamilyMonospace,
     fontSize: tokens.fontSizeBase300,
     lineHeight: tokens.lineHeightBase300,
     fontWeight: tokens.fontWeightBold,
     color: tokens.colorBrandForeground1,
-    "::before": { content: '"> "' },
+    "::before": { content: '"> "', fontFamily: tokens.fontFamilyMonospace },
   },
   heroText: {
     position: "relative",
@@ -99,24 +97,23 @@ const useStyles = makeStyles({
     "@media (min-width: 1180px)": { gridTemplateColumns: "minmax(0, 1fr) 340px", alignItems: "start" },
   },
   items: { display: "flex", flexDirection: "column", gap: "12px", margin: 0, padding: 0, listStyle: "none" },
-  // 항목: 왼쪽에 [번호] 성격 · 지역 · 출처 수 (고정폭), 오른쪽에 제목·본문
+  // 항목: 위에 [번호] 성격 · 지역 · 출처 수 한 줄, 그 아래 제목·본문 (왼쪽 칸으로 빼면 두 줄뿐이라 카드 아래가 텅 빈다)
   card: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr)",
-    gap: "6px 20px",
-    padding: "20px 24px",
-    "@media (min-width: 900px)": { gridTemplateColumns: "160px minmax(0, 1fr)" },
+    padding: "18px 24px 20px",
     "@media (max-width: 640px)": { padding: "16px" },
   },
   band: {
-    fontFamily: tokens.fontFamilyMonospace,
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "0 12px",
+    marginBottom: "8px",
     fontSize: tokens.fontSizeBase200,
     lineHeight: "22px",
     color: tokens.colorNeutralForeground3,
   },
   bandNature: { display: "flex", alignItems: "center", gap: "6px", fontWeight: tokens.fontWeightBold },
   bandIcon: { fontSize: "14px", display: "inline-flex" },
-  bandMeta: { display: "block" },
+  bandNum: { fontFamily: tokens.fontFamilyMonospace },
   cardBody: { minWidth: 0 },
   title: {
     margin: "0 0 8px",
@@ -136,14 +133,13 @@ const useStyles = makeStyles({
     lineHeight: "22px",
   },
   whyLabel: {
-    fontFamily: tokens.fontFamilyMonospace,
     fontSize: tokens.fontSizeBase200,
     fontWeight: tokens.fontWeightBold,
     color: tokens.colorBrandForeground1,
     marginRight: "10px",
-    "::before": { content: '"// "' },
+    "::before": { content: '"// "', fontFamily: tokens.fontFamilyMonospace },
   },
-  more: { marginTop: "8px", marginLeft: "-8px", fontFamily: tokens.fontFamilyMonospace },
+  more: { marginTop: "8px", marginLeft: "-8px" },
   // ── 오른쪽 위젯 ──
   rail: { display: "flex", flexDirection: "column", gap: "12px" },
   // 위젯: 패널 머리줄에 위젯별 색 표시등 + 고정폭 제목
@@ -155,8 +151,7 @@ const useStyles = makeStyles({
     margin: "0 -18px 8px",
     padding: "8px 18px",
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
-    fontFamily: tokens.fontFamilyMonospace,
-    "& .fui-Button": { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightRegular },
+    "& .fui-Button": { fontWeight: tokens.fontWeightRegular },
   },
   widgetLed: { width: "8px", height: "8px", borderRadius: "50%", flexShrink: 0, backgroundColor: "var(--widget-accent)" },
   widgetTitle: {
@@ -164,14 +159,13 @@ const useStyles = makeStyles({
     minWidth: 0,
     "& .fui-Subtitle2": {
       margin: 0,
-      fontFamily: tokens.fontFamilyMonospace,
       fontSize: tokens.fontSizeBase200,
       lineHeight: tokens.lineHeightBase200,
       fontWeight: tokens.fontWeightBold,
       color: tokens.colorNeutralForeground1,
     },
   },
-  widgetSub: { display: "block", color: tokens.colorNeutralForeground3, fontFamily: tokens.fontFamilyMonospace },
+  widgetSub: { display: "block", color: tokens.colorNeutralForeground3 },
   wList: { margin: 0, padding: 0, listStyle: "none" },
   // 순서가 있는 목록: 01·02… 회색 번호
   wNumbered: {
@@ -209,7 +203,7 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     lineHeight: "16px",
     fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorPaletteRedForeground1,
+    color: tokens.colorNeutralForeground3,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -239,8 +233,10 @@ const useStyles = makeStyles({
     display: "inline-flex",
     alignItems: "center",
     gap: "6px",
-    height: "26px",
+    height: "28px",
     padding: "0 10px",
+    // 손가락으로 누르기 좋게
+    "@media (max-width: 640px)": { height: "40px", padding: "0 14px" },
     borderRadius: tokens.borderRadiusMedium,
     border: `1px solid ${tokens.colorNeutralStroke1}`,
     backgroundColor: tokens.colorNeutralBackground1,
@@ -253,7 +249,7 @@ const useStyles = makeStyles({
     ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}` },
   },
-  chipCount: { color: tokens.colorNeutralForeground3, fontVariantNumeric: "tabular-nums" },
+  chipCount: { fontFamily: tokens.fontFamilyMonospace, color: tokens.colorNeutralForeground3, fontVariantNumeric: "tabular-nums" },
   empty: { color: tokens.colorNeutralForeground3 },
 });
 
@@ -272,7 +268,7 @@ interface Props {
 }
 
 /** 위젯 머리줄 표시등 색 */
-const WIDGET_LED = { brand: ACCENT, incident: ALERT, kev: WARN, actor: "#C4A7FF" };
+const WIDGET_LED = { brand: ACCENT, incident: ALERT, kev: WARN, actor: VIOLET };
 
 function Widget(p: {
   accent: keyof typeof WIDGET_LED;
@@ -339,10 +335,6 @@ export function BriefingPage(p: Props) {
     const since = Date.now() - 7 * 86400_000;
     const recent = topics.filter((x) => Date.parse(x.lastUpdated) >= since);
     const now = Date.now();
-    const incidents = recent
-      .filter((x) => x.nature === "사건")
-      .sort((a, b2) => rankScore(b2, now) - rankScore(a, now))
-      .slice(0, 5);
     const kevAll = p.vulns?.kev ?? [];
     const kevWeek = kevAll.filter((k) => Date.parse(k.dateAdded) >= since);
     const kev = (kevWeek.length ? kevWeek : kevAll).slice(0, 5);
@@ -352,7 +344,7 @@ export function BriefingPage(p: Props) {
     const actors = [...actorCount.entries()].sort((a, b2) => b2[1] - a[1]).slice(0, 12);
     // 브리핑(일본 시간 아침) 뒤에 새로 수집된 주목 토픽. 최신 브리핑을 볼 때만.
     const latest = b && b === briefings[0];
-    const inBriefing = new Set(b?.items.map((i) => i.topicId) ?? []);
+    const inBriefing = new Set(b?.items.map((i) => byId.get(i.topicId)?.id ?? i.topicId) ?? []);
     const after = latest ? Date.parse(b.generatedAt) : Infinity;
     const sinceBriefing = topics
       .filter(
@@ -363,8 +355,14 @@ export function BriefingPage(p: Props) {
       )
       .sort((a, b2) => b2.importance - a.importance)
       .slice(0, 5);
+    const above = new Set(sinceBriefing.map((x) => x.id));
+    const incidents = recent
+      // 브리핑과 바로 위 위젯에 이미 나온 사건은 빼서 같은 제목이 한 화면에 두 번 나오지 않게
+      .filter((x) => x.nature === "사건" && !inBriefing.has(x.id) && !above.has(x.id))
+      .sort((a, b2) => rankScore(b2, now) - rankScore(a, now))
+      .slice(0, 5);
     return { incidents, kev, actors, sinceBriefing };
-  }, [topics, p.vulns, lang, b, briefings]);
+  }, [topics, byId, p.vulns, lang, b, briefings]);
 
   // 브리핑 날짜는 일본 시간의 날짜다. 보는 곳의 시간대로 바꾸면 유럽·미주에서 하루 전으로 나온다
   const fmtDate = (d: string) =>
@@ -378,7 +376,7 @@ export function BriefingPage(p: Props) {
   const topicTitle = (x: Topic) => titleOf(lang, x);
 
   return (
-    <div className={mergeClasses(ps.page, s.page, p.narrow && b && s.pageFlush)}>
+    <div className={mergeClasses(ps.page, p.narrow && b && s.pageFlush)}>
       {p.narrow && b ? (
         <Suspense fallback={null}>
           <BreakingBar lang={lang} topics={topics} onOpen={p.onOpen} variant="strip" />
@@ -393,7 +391,7 @@ export function BriefingPage(p: Props) {
               <span>
                 <span className={s.aiChip}>
                   <span className={s.led} aria-hidden />
-                  {b ? `briefing/${b.date}` : "briefing"} · {t.aiGenerated}
+                  <span className={s.path}>{b ? `briefing/${b.date}` : "briefing"}</span> {t.aiGenerated}
                 </span>
                 {b && <span className={s.heroDate}>{fmtDate(b.date)}</span>}
               </span>
@@ -443,7 +441,7 @@ export function BriefingPage(p: Props) {
                   {/* 왼쪽 칸: [번호] 성격 · 지역 · 출처 수 */}
                   <div className={s.band}>
                     <span className={s.bandNature} style={{ color: topic ? NATURE_TEXT[topic.nature] : undefined }}>
-                      [{String(i + 1).padStart(2, "0")}]
+                      <span className={s.bandNum}>[{String(i + 1).padStart(2, "0")}]</span>
                       {topic && (
                         <>
                           <BandIcon nature={topic.nature} />
@@ -452,7 +450,7 @@ export function BriefingPage(p: Props) {
                       )}
                     </span>
                     {topic && (
-                      <span className={s.bandMeta}>
+                      <span>
                         {topic.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} ·{" "}
                         {t.sourcesCount(topic.sources.length)}
                       </span>

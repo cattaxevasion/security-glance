@@ -9,12 +9,12 @@ import {
   LightbulbRegular,
   PauseRegular,
   PlayRegular,
-  SparkleFilled,
 } from "@fluentui/react-icons";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Briefing, Topic } from "../../shared/types";
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
-import { NATURE_ICON, natureGradient } from "./marks";
+import { NATURE_ICON } from "./marks";
+import { NATURE_TEXT, natureGradient } from "./palette";
 import { Typewriter } from "./Typewriter";
 import { pendingEn, textOf } from "./text";
 import { nb } from "./NoBreak";
@@ -30,12 +30,11 @@ const useStyles = makeStyles({
     position: "relative",
     height: "min(72vh, 580px)",
     minHeight: "440px",
-    borderRadius: "18px",
     overflow: "hidden",
     color: "#fff",
-    boxShadow: tokens.shadow16,
-    // 휴대폰: 모서리·그림자 없이 화면 폭 전체 (속보 띠와 한 덩어리)
-    "@media (max-width: 640px)": { margin: "0 -16px", borderRadius: 0, boxShadow: "none" },
+    // 모서리 없이 화면 폭 전체 (속보 띠와 한 덩어리)
+    margin: "0 -16px",
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
     userSelect: "none",
     WebkitUserSelect: "none",
     touchAction: "pan-y",
@@ -47,7 +46,6 @@ const useStyles = makeStyles({
     transitionProperty: "opacity",
     transitionDuration: tokens.durationSlow,
   },
-  deco: { position: "absolute", right: "-30px", bottom: "-30px", fontSize: "220px", color: "rgba(255,255,255,0.07)" },
   inner: {
     position: "relative",
     height: "100%",
@@ -57,8 +55,8 @@ const useStyles = makeStyles({
     boxSizing: "border-box",
   },
   bars: { display: "flex", gap: "4px" },
-  bar: { flex: 1, height: "3px", borderRadius: "2px", backgroundColor: "rgba(255,255,255,0.32)", overflow: "hidden" },
-  fill: { display: "block", height: "100%", backgroundColor: "#fff", borderRadius: "2px" },
+  bar: { flex: 1, height: "3px", borderRadius: "1px", backgroundColor: "rgba(255,255,255,0.24)", overflow: "hidden" },
+  fill: { display: "block", height: "100%", backgroundColor: tokens.colorBrandForeground1, borderRadius: "1px" },
   run: {
     // 폭 대신 transform으로 늘린다 (레이아웃을 다시 계산하지 않게)
     transformOrigin: "left",
@@ -70,15 +68,12 @@ const useStyles = makeStyles({
   chip: {
     display: "inline-flex",
     alignItems: "center",
-    gap: "6px",
-    height: "24px",
-    padding: "0 10px",
-    borderRadius: "12px",
-    backgroundColor: "rgba(255,255,255,0.18)",
+    gap: "8px",
     fontSize: tokens.fontSizeBase200,
-    fontWeight: tokens.fontWeightSemibold,
+    color: "rgba(255,255,255,0.85)",
   },
-  pos: { fontSize: tokens.fontSizeBase200, color: "rgba(255,255,255,0.85)", fontVariantNumeric: "tabular-nums" },
+  led: { width: "8px", height: "8px", borderRadius: "50%", backgroundColor: tokens.colorBrandForeground1 },
+  pos: { fontFamily: tokens.fontFamilyMonospace, fontSize: tokens.fontSizeBase200, color: "rgba(255,255,255,0.85)", fontVariantNumeric: "tabular-nums" },
   iconBtn: {
     color: "#fff",
     minWidth: "32px",
@@ -107,15 +102,11 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
     color: "rgba(255,255,255,0.88)",
   },
-  natureIcon: {
-    width: "28px",
-    height: "28px",
-    borderRadius: "8px",
+  nature: {
     display: "inline-flex",
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.18)",
-    fontSize: "16px",
+    gap: "6px",
+    fontWeight: tokens.fontWeightBold,
   },
   coverDate: { fontSize: tokens.fontSizeBase300, color: "rgba(255,255,255,0.85)" },
   coverTitle: { margin: 0, fontSize: "30px", lineHeight: "38px", fontWeight: tokens.fontWeightBold },
@@ -131,7 +122,8 @@ const useStyles = makeStyles({
     gap: "8px",
     alignItems: "flex-start",
     padding: "10px 12px",
-    borderRadius: "12px",
+    borderRadius: tokens.borderRadiusMedium,
+    border: "1px dashed rgba(255,255,255,0.28)",
     backgroundColor: "rgba(0,0,0,0.22)",
     fontSize: tokens.fontSizeBase300,
     lineHeight: "22px",
@@ -139,14 +131,16 @@ const useStyles = makeStyles({
   whyLabel: { fontWeight: tokens.fontWeightSemibold, marginRight: "6px" },
   bottom: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginTop: "12px" },
   moreBtn: {
-    backgroundColor: "#fff",
-    color: "#242424",
-    borderTopColor: "#fff",
-    borderRightColor: "#fff",
-    borderBottomColor: "#fff",
-    borderLeftColor: "#fff",
-    ":hover": { backgroundColor: "#f0f0f0", color: "#242424" },
-    ":hover:active": { backgroundColor: "#e0e0e0", color: "#242424" },
+    // 데스크톱의 '자세히 보기'와 같은 초록 글자. 누를 곳임이 보이게 테두리를 두른다
+    minHeight: "40px",
+    backgroundColor: "rgba(0,0,0,0.35)",
+    color: tokens.colorBrandForeground1,
+    borderTopColor: tokens.colorBrandForeground1,
+    borderRightColor: tokens.colorBrandForeground1,
+    borderBottomColor: tokens.colorBrandForeground1,
+    borderLeftColor: tokens.colorBrandForeground1,
+    ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover, color: tokens.colorBrandForeground1 },
+    ":hover:active": { backgroundColor: tokens.colorNeutralBackground1Pressed, color: tokens.colorBrandForeground1 },
   },
   hint: { fontSize: tokens.fontSizeBase200, color: "rgba(255,255,255,0.85)" },
   replay: {
@@ -155,7 +149,7 @@ const useStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(0,0,0,0.35)",
+    backgroundColor: "rgba(0,0,0,0.6)",
   },
 });
 
@@ -261,7 +255,7 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
   const slide = slides[idx];
   const duration = slide.kind === "cover" ? COVER_MS : ITEM_MS;
   const bg = slide.kind === "cover" ? COVER_BG : natureGradient(slide.topic?.nature ?? "사건");
-  const Deco = slide.kind === "item" && slide.topic ? NATURE_ICON[slide.topic.nature] : SparkleFilled;
+  const NatureIcon = slide.kind === "item" && slide.topic ? NATURE_ICON[slide.topic.nature] : null;
 
   return (
     <div
@@ -288,7 +282,6 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
         {t.storyNext}
       </button>
       <div className={s.bg} style={{ backgroundImage: bg }} aria-hidden />
-      <Deco className={s.deco} aria-hidden />
 
       <div className={s.inner}>
         {/* 진행 막대 */}
@@ -312,7 +305,7 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
         <div className={s.top}>
           {slide.kind === "cover" ? (
             <span className={s.chip}>
-              <SparkleFilled aria-hidden />
+              <span className={s.led} aria-hidden />
               {t.aiGenerated}
             </span>
           ) : (
@@ -345,10 +338,10 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
             <>
               {slide.topic && (
                 <span className={s.natureRow}>
-                  <span className={s.natureIcon} aria-hidden>
-                    <Deco />
+                  <span className={s.nature} style={{ color: NATURE_TEXT[slide.topic.nature] }}>
+                    {NatureIcon && <NatureIcon style={{ fontSize: 16 }} aria-hidden />}
+                    {tagLabel(lang, slide.topic.nature)}
                   </span>
-                  {tagLabel(lang, slide.topic.nature)} ·{" "}
                   {slide.topic.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")} ·{" "}
                   {t.sourcesCount(slide.topic.sources.length)}
                 </span>

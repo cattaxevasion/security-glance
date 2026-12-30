@@ -80,7 +80,7 @@ const useStyles = makeStyles({
     ":focus": { top: "8px" },
   },
   center: { display: "flex", justifyContent: "center", padding: "96px 0" },
-  skeleton: { display: "flex", flexDirection: "column", gap: "12px", padding: "32px", maxWidth: "1040px" },
+  skeleton: { display: "flex", flexDirection: "column", gap: "12px", padding: "32px", maxWidth: "1280px" },
   skTitle: { width: "220px", height: "32px", marginBottom: "16px" },
   skRow: { display: "grid", gridTemplateColumns: "48px 1fr", gap: "16px", padding: "12px 0" },
   skLines: { display: "flex", flexDirection: "column", gap: "8px" },

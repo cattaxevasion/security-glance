@@ -1,18 +1,7 @@
-// 터미널(다크 SOC) 테마: 검은 바탕 + 초록 강조 + 경보 빨강, 라벨·숫자는 고정폭 글꼴.
+// 터미널(다크 SOC) 테마: 검은 바탕 + 초록 강조 + 경보 빨강. 고정폭 글꼴은 숫자·CVE 번호·명령줄 표지에만 쓴다.
 // 화면은 늘 어둡다 (밝은 모드 없음). Fluent 토큰을 덮어써서 모든 컴포넌트가 같은 색·모서리·선을 쓴다.
 import { createDarkTheme, type BrandVariants, type Theme } from "@fluentui/react-components";
-
-/** 강조색 (매트릭스 그린). 검은 바탕 위 글자·선·표시등에만 쓰고, 넓은 면에는 쓰지 않는다 */
-export const ACCENT = "#00FF41";
-/** 경보 (사건·기한 지남) */
-export const ALERT = "#FF5C5C";
-/** 주의 (기한 임박·주목) */
-export const WARN = "#FFB020";
-
-/** 면: 캔버스 → 패널 → 올라온 면 */
-export const SURFACE = { canvas: "#050505", panel: "#0A0A0A", raised: "#111611", selected: "#0F1A10" };
-/** 선: 패널 테두리 / 패널 안 구분선 */
-export const LINE = { panel: "#1F2A1F", inner: "#161B16", strong: "#2F3A2F" };
+import { ACCENT, LINE, SURFACE } from "./palette";
 
 const brand: BrandVariants = {
   10: "#010402",
@@ -35,6 +24,7 @@ const brand: BrandVariants = {
 
 /**
  * 고정폭 글꼴. 영문·숫자는 JetBrains Mono, 한글·일본어는 본문과 같은 IBM Plex Sans로 받는다.
+ * 화면 언어로 쓴 라벨에는 쓰지 않는다: 띄어쓰기만 고정폭(글자보다 2.5배 넓음)이라 한글·일본어 사이가 벌어진다.
  * 일본어 화면은 JP를 먼저 둔다 (KR을 먼저 두면 한자·기호 일부가 한국어 글꼴 모양으로 그려진다).
  */
 const monoStack = (cjk: "KR" | "JP") =>
