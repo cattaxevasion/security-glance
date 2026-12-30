@@ -81,6 +81,8 @@ export interface Topic {
   aliases?: string[];
   /** 시간 감쇠 전 중요도 (0~100 남짓). 화면에서 최신성을 곱해 정렬한다. */
   importance: number;
+  /** 공격받은 조직 이름 (원문 표기). 저장하지 않고 화면용 파일로 나눌 때 정한다 (shared/victim.ts) */
+  victim?: string;
   /** 통합 요약을 만들 때의 기사 수. 기사가 늘면 다시 만든다. */
   summarizedCount: number;
   /** 통합 요약을 만든 방식의 판 (topics.ts의 SYNTH_VERSION). 없으면 처음 방식 */

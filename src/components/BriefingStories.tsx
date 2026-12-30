@@ -15,11 +15,10 @@ import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState }
 import type { Briefing, Topic } from "../../shared/types";
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import { NATURE_ICON } from "./marks";
-import { mesh, NATURE_TEXT, natureColors } from "./palette";
+import { mesh, NATURE_TEXT, NATURE_WASH, STORY_MESH } from "./palette";
 import { Typewriter } from "./Typewriter";
 import { pendingEn, textOf } from "./text";
 import { nb } from "./NoBreak";
-import { sg } from "./theme";
 
 const COVER_MS = 5000;
 const ITEM_MS = 9000;
@@ -221,7 +220,7 @@ export function BriefingStories({ lang, briefing, topics, dateLabel, onOpen }: P
   const slide = slides[idx];
   const duration = slide.kind === "cover" ? COVER_MS : ITEM_MS;
   const bg =
-    slide.kind === "cover" || ended ? mesh(sg.mesh, ended ? 3 : 0) : mesh(natureColors(slide.topic?.nature ?? "사건", sg.blend), slide.n);
+    slide.kind === "cover" || ended ? mesh(STORY_MESH, ended ? 3 : 0) : mesh(NATURE_WASH[slide.topic?.nature ?? "사건"], slide.n);
   const NatureIcon = slide.kind === "item" && slide.topic ? NATURE_ICON[slide.topic.nature] : null;
 
   return (

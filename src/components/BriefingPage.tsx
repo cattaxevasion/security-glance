@@ -1,4 +1,4 @@
-// 오늘의 브리핑: 첫 화면. 왼쪽은 읽는 글(헤드라인 → 차례 → 소식별 본문), 오른쪽은 조치 기한·주목 인시던트·위협 그룹 위젯.
+// 오늘의 브리핑: 첫 화면. 왼쪽은 읽는 글(헤드라인 → 차례 → 소식별 본문), 오른쪽은 공격받은 회사·주목 인시던트·위협 그룹 위젯.
 // 휴대폰은 스토리 카드가 본문을 대신하고, 아래에 소식 제목 목록과 위젯이 이어진다.
 import {
   Button,
@@ -14,13 +14,13 @@ import {
 } from "@fluentui/react-components";
 import { ChevronDownRegular, HistoryRegular } from "@fluentui/react-icons";
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Briefing, Topic, VulnData } from "../../shared/types";
+import type { Briefing, Topic } from "../../shared/types";
 import { LOCALE, REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import type { View } from "./AppNav";
 import { BreakingBar } from "./Breaking";
-import { daysLeft, relativeTime, timeOfDay } from "./format";
+import { relativeTime, timeOfDay } from "./format";
 import { NATURE_ICON } from "./marks";
-import { NATURE_TEXT, WARN } from "./palette";
+import { NATURE_TEXT } from "./palette";
 import { stagger, useMotion } from "./motion";
 import { usePageStyles } from "./page";
 import { namesOf, pendingEn, textOf, titleOf } from "./text";
@@ -108,12 +108,7 @@ const useStyles = makeStyles({
     },
     ":focus-visible": { outline: `3px solid ${tokens.colorStrokeFocus2}` },
   },
-  // 이름 왼쪽, 남은 날 오른쪽
-  wSplit: { display: "flex", justifyContent: "space-between", gap: "12px" },
   wTitle: { display: "block", fontSize: "17px", lineHeight: "26px", fontWeight: tokens.fontWeightSemibold },
-  wName: { display: "block", fontSize: "16px", lineHeight: "25px" },
-  wCve: { fontSize: tokens.fontSizeBase200, lineHeight: tokens.lineHeightBase200, fontVariantNumeric: "tabular-nums" },
-  wDue: { flexShrink: 0, fontSize: "16px", lineHeight: "25px", fontWeight: tokens.fontWeightBold, color: WARN },
   wMeta: { display: "block", marginTop: "2px", fontSize: tokens.fontSizeBase200, lineHeight: tokens.lineHeightBase200, color: tokens.colorNeutralForeground3 },
   // 휴대폰의 '오늘의 소식' 목록: 번호 + 제목
   numbered: { display: "grid", gridTemplateColumns: "26px minmax(0, 1fr)" },
@@ -147,16 +142,14 @@ interface Props {
   narrow: boolean;
   briefings: Briefing[];
   topics: Topic[];
-  vulns: VulnData | null;
   onOpen: (topicId: string) => void;
-  onVuln: (cve: string) => void;
   onSearch: (q: string) => void;
   onGo: (view: View) => void;
   onOrder: (ids: string[]) => void;
 }
 
-/** 조치 기한이 이 안에 든 KEV를 '조치 기한 임박'에 올린다 (취약점 화면과 같은 기준) */
-const DUE_DAYS = 7;
+/** '최근 공격받은 회사'에 보여줄 수 */
+const VICTIMS = 10;
 
 function Widget(p: {
   title: string;
@@ -226,12 +219,18 @@ export function BriefingPage(p: Props) {
     const since = Date.now() - 7 * 86400_000;
     const recent = topics.filter((x) => Date.parse(x.lastUpdated) >= since);
     const now = Date.now();
-    const kevAll = p.vulns?.kev ?? [];
-    const due = kevAll
-      .filter((k) => daysLeft(k.dueDate) >= 0 && daysLeft(k.dueDate) <= DUE_DAYS)
-      .sort((a, b2) => a.dueDate.localeCompare(b2.dueDate));
-    // 기한이 가까운 것이 없는 주에는 새로 등록된 것을 대신 보여준다
-    const kev = (due.length ? due : kevAll).slice(0, 5);
+    // 공격받은 회사: 새로 알려진 순서로. 후속 보도가 따로 토픽이 되어도 회사는 한 번만
+    const seen = new Set<string>();
+    const victims = topics
+      .filter((x) => x.victim && Date.parse(x.firstSeen) >= since)
+      .sort((a, b2) => Date.parse(b2.firstSeen) - Date.parse(a.firstSeen))
+      .flatMap((x) => {
+        const [name] = namesOf(lang, [x.victim!]);
+        if (!name || seen.has(name)) return [];
+        seen.add(name);
+        return [{ name, topic: x }];
+      })
+      .slice(0, VICTIMS);
     const actorCount = new Map<string, number>();
     for (const x of recent)
       for (const a of namesOf(lang, x.entities.actors)) actorCount.set(a, (actorCount.get(a) ?? 0) + 1);
@@ -255,8 +254,8 @@ export function BriefingPage(p: Props) {
       .filter((x) => x.nature === "사건" && !inBriefing.has(x.id) && !above.has(x.id))
       .sort((a, b2) => rankScore(b2, now) - rankScore(a, now))
       .slice(0, 5);
-    return { incidents, kev, isDue: due.length > 0, actors, sinceBriefing };
-  }, [topics, byId, p.vulns, lang, b, briefings]);
+    return { incidents, victims, actors, sinceBriefing };
+  }, [topics, byId, lang, b, briefings]);
 
   // 브리핑 날짜는 일본 시간의 날짜다. 보는 곳의 시간대로 바꾸면 유럽·미주에서 하루 전으로 나온다
   const fmtDate = (d: string) =>
@@ -413,26 +412,18 @@ export function BriefingPage(p: Props) {
             </Widget>
           )}
 
-          {rail.kev.length > 0 && (
-            <Widget
-              index={0}
-              title={rail.isDue ? t.railDue : t.railKev}
-              sub="CISA KEV"
-              action={{ label: t.viewAll, onClick: () => p.onGo("kev") }}
-            >
+          {rail.victims.length > 0 && (
+            <Widget index={0} title={t.railVictims} sub={t.railWindow} action={{ label: t.viewAll, onClick: () => p.onGo("incidents") }}>
               <ul className={s.wList}>
-                {rail.kev.map((k) => (
-                  <li key={k.cveID}>
-                    <button className={mergeClasses(s.wItem, s.wSplit)} onClick={() => p.onVuln(k.cveID)}>
-                      <span>
-                        <span className={s.wName} translate="no">
-                          {k.vendorProject} · {k.product}
-                        </span>
-                        <span className={mergeClasses(s.link, s.wCve)} translate="no">
-                          {k.cveID}
-                        </span>
+                {rail.victims.map(({ name, topic: x }) => (
+                  <li key={x.id}>
+                    <button className={s.wItem} onClick={() => p.onOpen(x.id)}>
+                      <span className={mergeClasses(s.wTitle, "sg-title")} translate="no">
+                        {name}
                       </span>
-                      {rail.isDue && <span className={s.wDue}>{t.dueSoon(daysLeft(k.dueDate))}</span>}
+                      <span className={s.wMeta}>
+                        {[...x.attackTypes.slice(0, 2).map((a) => tagLabel(lang, a)), relativeTime(lang, x.firstSeen)].join(" · ")}
+                      </span>
                     </button>
                   </li>
                 ))}

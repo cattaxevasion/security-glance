@@ -165,7 +165,7 @@ GitHub Pages는 응답 헤더를 정할 수 없어 `astro.config.mjs`의 `securi
 - 오늘의 브리핑은 일본 시간 오전 6시가 지난 뒤 첫 실행에서 만든다.
 - 속보 감시 Worker는 새 기사를 찾으면 30분을 기다리지 않고 몇 분 안에 수집기를 부른다.
 - Worker가 3시간 넘게 부르지 않으면 예약 실행의 `watchdog` 잡이 실패하고 GitHub가 알림 메일을 보낸다 (수집·배포는 그대로 돈다).
-- 피드는 읽히는데 평소보다 훨씬 오래 새 글이 없는 출처는 화면 오른쪽 위 수집 상태 표시등이 갈색이 되고 옆에 '출처 n곳 새 글 없음'이라고 뜬다(태블릿은 표시등만, 휴대폰은 메뉴 맨 아래). 눌러 보면 어느 출처인지 나온다.
+- 피드는 읽히는데 평소보다 훨씬 오래 새 글이 없는 출처는 화면 오른쪽 위 수집 상태 표시등이 노란색이 되고 옆에 '출처 n곳 새 글 없음'이라고 뜬다(태블릿은 표시등만, 휴대폰은 메뉴 맨 아래에 갈색으로). 눌러 보면 어느 출처인지 나온다.
 - main에 push해도 수집과 배포가 바로 돈다.
 
 ## 구조
@@ -190,6 +190,7 @@ scripts/check-i18n.ts   언어 섞임 검사
 scripts/og/, src/share/ 토픽 링크 미리보기 이미지와 공유 페이지 (화면과 같은 색과 글꼴. 디자인을 바꾸면 `src/share/og.ts`의 `OG_VERSION`을 올리고, `npm run og -- site`로 기본 이미지 `public/og.png`를 다시 그려 커밋한다)
 src/pages/t/[id].astro  토픽 공유 페이지 (링크 미리보기에 토픽 제목·요약, 열면 사이트의 그 토픽으로). 일본어는 /ja/t/[id]/, 영어는 /en/t/[id]/
 shared/topic-files.ts   화면용 토픽 파일을 언어별로 나누고 합치기 (수집기·화면·빌드·검사가 같이 씀)
+shared/victim.ts        사건 토픽에서 공격받은 조직 이름 고르기 (모델 없이. 브리핑의 최근 공격받은 회사)
 data/                   내부 상태: state.json(제외·실패·다시 판정 기록), merge-checked.json(토픽 합치기 기록), briefing-log.json(브리핑 후보와 건너뛴 이유),
                         lang-forced.json(기계 변환한 필드의 원래 글 — 다음 실행에서 모델로 다시 고침),
                         usage.json(날짜·작업별 API 토큰과 요금 어림, 90일)
@@ -199,10 +200,9 @@ scripts/collect/migrate.ts  저장된 예전 기사를 지금 형식으로 바�
 scripts/collect/facts.ts    모델 없이 하는 요약 점검: 언어마다 다른 숫자 찾기, 잘린 CVE 번호와 「〜したである」 고치기
 scripts/collect/usage.ts    API 사용량 기록. 실행 기록에도 남고, 하루 어림이 2달러를 넘으면 경고. 모델을 바꾸면 여기 단가도 고친다
 scripts/collect/dedupe.ts   출처가 주소를 바꿔 다시 들어온 같은 글 거르기 (제목이나 주소 끝이 같고 게시일이 이틀 안)
-src/components/         화면 (React + Fluent 컴포넌트): AppHeader, AppNav, Settings, CollectStatus, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
-                        theme.ts(테마를 Fluent 토큰으로 바꾸기. 글자 크기·모서리·선은 여기서만 바꾼다)
-                        palette.ts(다섯 가지 테마와 위험·성격 색. 화면과 링크 미리보기 이미지가 같이 쓴다. 이미지는 기본 테마)
-                        Settings.tsx(설정: 테마·언어. 브라우저에 sg-theme, sg-lang으로 저장)
+src/components/         화면 (React + Fluent 컴포넌트): AppHeader, AppNav, CollectStatus, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
+                        theme.ts(palette.ts의 색을 Fluent 토큰으로 바꾸기. 글자 크기·모서리·선은 여기서만 바꾼다)
+                        palette.ts(GOV.UK를 따른 색과 위험·성격 색. 화면과 링크 미리보기 이미지가 같이 쓴다)
                         motion.ts(Fluent 모션 토큰 기반 애니메이션)
 src/i18n.ts             한/日/英 화면 글자와 태그 라벨
 ```

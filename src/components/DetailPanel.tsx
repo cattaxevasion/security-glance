@@ -36,11 +36,11 @@ import type { ArticleRef, CveEntry, KevEntry, Topic, VulnData } from "../../shar
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import { fullDateTime, pct, relativeTime, shortDate } from "./format";
 import { EpssMark, NATURE_ICON, NatureMark } from "./marks";
-import { ALERT, ALERT_SOFT, VIOLET, WARN, mesh, natureColors } from "./palette";
+import { ALERT, ALERT_SOFT, VIOLET, WARN, NATURE_WASH, mesh } from "./palette";
 import { useMotion } from "./motion";
 import { namesOf, safeUrl, sourceLabel, summaryOf, titleOf, vulnTypeOf } from "./text";
 import { shareUrl } from "./share";
-import { HEADER_HEIGHT, sg } from "./theme";
+import { HEADER_HEIGHT } from "./theme";
 import { PRIORITY_THRESHOLD } from "./TopicsPage";
 import { nb } from "./NoBreak";
 
@@ -595,7 +595,7 @@ function topicContent(topic: Topic, p: Props, s: Styles, clip: { copied: boolean
     </Button>
   ) : null;
 
-  return { head, body, footer, band: mesh(natureColors(topic.nature, sg.blend)), icon: <Icon />, share: true };
+  return { head, body, footer, band: mesh(NATURE_WASH[topic.nature]), icon: <Icon />, share: true };
 }
 
 function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: Styles) {
@@ -704,7 +704,7 @@ function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: S
     head,
     body,
     footer,
-    band: mesh(natureColors(kev ? "사건" : "취약점 공지", sg.blend)),
+    band: mesh(NATURE_WASH[kev ? "사건" : "취약점 공지"]),
     icon: kev ? <ShieldErrorRegular /> : <BugRegular />,
     share: false,
   };

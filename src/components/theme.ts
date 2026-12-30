@@ -1,21 +1,12 @@
-// 밝은 테마 다섯 가지. GOV.UK 디자인 시스템처럼 흰 바탕에 큰 글씨, 상자 대신 선으로 구역을 나눈다.
+// GOV.UK 디자인 시스템을 따른 밝은 화면: 흰 바탕에 큰 글씨, 상자 대신 선으로 구역을 나눈다.
 // Fluent 토큰을 덮어써서 모든 컴포넌트가 같은 색·글자 크기·모서리·선을 쓴다. 색 자체는 palette.ts에서 정한다.
 import { createLightTheme, type BrandVariants, type Theme } from "@fluentui/react-components";
-import { DEFAULT_THEME, INK, MUTED, PAPER, THEME_IDS, THEME_KEY, THEMES, type ThemeId } from "./palette";
+import { INK, MUTED, PAPER, THEME } from "./palette";
 
 /** 상단 띠 높이. 상세 패널이 이 아래에서 열린다 */
 export const HEADER_HEIGHT = "56px";
 /** 본문·메뉴·상단 띠가 같이 쓰는 폭 */
 export const PAGE_WIDTH = "1160px";
-
-/** Fluent에 없는 테마 색. FluentProvider가 테마의 모든 항목을 CSS 변수로 내보내므로 팝오버·패널 안에서도 쓸 수 있다 */
-export const sg = {
-  header: "var(--sgHeader)",
-  onHeader: "var(--sgOnHeader)",
-  bar: "var(--sgBar)",
-  mesh: ["var(--sgMesh1)", "var(--sgMesh2)", "var(--sgMesh3)"] as [string, string, string],
-  blend: ["var(--sgBlend1)", "var(--sgBlend2)"] as [string, string],
-};
 
 const mix = (hex: string, to: string, ratio: number): string => {
   const ch = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
@@ -32,22 +23,11 @@ function brandOf(accent: string): BrandVariants {
   return Object.fromEntries(steps) as unknown as BrandVariants;
 }
 
-export function makeTheme(id: ThemeId, fontFamilyBase: string): Theme {
-  const c = THEMES[id];
-  const floating = `0 0 0 1px ${c.line}, 0 8px 28px rgba(22, 25, 26, 0.18)`;
-  const custom = {
-    sgHeader: c.header,
-    sgOnHeader: c.onHeader,
-    sgBar: c.bar,
-    sgMesh1: c.mesh[0],
-    sgMesh2: c.mesh[1],
-    sgMesh3: c.mesh[2],
-    sgBlend1: c.blend[0],
-    sgBlend2: c.blend[1],
-  };
+export function makeTheme(fontFamilyBase: string): Theme {
+  const c = THEME;
+  const floating = `0 0 0 1px ${c.line}, 0 8px 28px rgba(11, 12, 12, 0.18)`;
   return {
     ...createLightTheme(brandOf(c.accent)),
-    ...custom,
     fontFamilyBase,
     // 고정폭 글꼴은 쓰지 않는다. 숫자 자리 맞춤은 각 칸의 tabular-nums가 한다
     fontFamilyMonospace: fontFamilyBase,
@@ -67,30 +47,30 @@ export function makeTheme(id: ThemeId, fontFamilyBase: string): Theme {
     lineHeightBase500: "30px",
     lineHeightBase600: "40px",
     lineHeightHero700: "42px",
-    // 면: 모두 흰색이고, 올렸거나 고른 곳만 옅은 테마 색
+    // 면: 모두 흰색이고, 올렸거나 고른 곳만 옅은 파랑
     colorNeutralBackground1: PAPER,
     colorNeutralBackground1Hover: c.soft,
-    colorNeutralBackground1Pressed: c.header,
-    colorNeutralBackground1Selected: c.header,
+    colorNeutralBackground1Pressed: c.tint,
+    colorNeutralBackground1Selected: c.tint,
     colorNeutralBackground2: c.soft,
-    colorNeutralBackground2Hover: c.header,
+    colorNeutralBackground2Hover: c.tint,
     colorNeutralBackground3: PAPER,
     colorNeutralBackground3Hover: c.soft,
     colorNeutralBackground6: c.soft,
     colorSubtleBackgroundHover: c.soft,
-    colorSubtleBackgroundPressed: c.header,
-    colorSubtleBackgroundSelected: c.header,
+    colorSubtleBackgroundPressed: c.tint,
+    colorSubtleBackgroundSelected: c.tint,
     // 글자
     colorNeutralForeground1: INK,
     colorNeutralForeground1Hover: INK,
     colorNeutralForeground1Pressed: INK,
-    colorNeutralForeground2: "#2b3032",
+    colorNeutralForeground2: "#2c2d2d",
     colorNeutralForeground2Hover: INK,
     colorNeutralForeground2Pressed: INK,
     colorNeutralForeground3: MUTED,
     colorNeutralForeground4: MUTED,
     // 선. 누르거나 적는 칸의 테두리는 눈에 보이게 진하게 (3:1)
-    colorNeutralStroke1: "#868e91",
+    colorNeutralStroke1: "#858686",
     colorNeutralStroke1Hover: MUTED,
     colorNeutralStroke2: c.line,
     colorNeutralStroke3: c.line,
@@ -104,8 +84,8 @@ export function makeTheme(id: ThemeId, fontFamilyBase: string): Theme {
     colorBrandBackground: c.accent,
     colorBrandBackgroundHover: c.accentHover,
     colorBrandBackgroundPressed: c.accentHover,
-    colorBrandBackground2: c.header,
-    colorBrandBackground2Hover: c.header,
+    colorBrandBackground2: c.tint,
+    colorBrandBackground2Hover: c.tint,
     colorBrandStroke1: c.accent,
     colorBrandStroke2: c.bar,
     colorCompoundBrandForeground1: c.accent,
@@ -118,7 +98,7 @@ export function makeTheme(id: ThemeId, fontFamilyBase: string): Theme {
     colorNeutralForeground2BrandPressed: c.accentHover,
     colorNeutralForeground3BrandSelected: c.accent,
     colorNeutralForeground3BrandHover: c.accent,
-    // 초점 테두리는 어느 테마에서나 또렷하게 검정으로
+    // 초점 테두리는 어디서나 또렷하게 검정으로
     colorStrokeFocus2: INK,
     // 모서리는 각지게, 상자 그림자는 떠 있는 것(메뉴·패널)에만
     borderRadiusSmall: "0",
@@ -131,23 +111,5 @@ export function makeTheme(id: ThemeId, fontFamilyBase: string): Theme {
     shadow16: floating,
     shadow28: floating,
     shadow64: floating,
-  } as Theme;
-}
-
-export function loadThemeId(): ThemeId {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (THEME_IDS.includes(saved as ThemeId)) return saved as ThemeId;
-  } catch {
-    // 저장소를 못 쓰는 환경이면 기본 테마로
-  }
-  return DEFAULT_THEME;
-}
-
-export function saveThemeId(id: ThemeId) {
-  try {
-    localStorage.setItem(THEME_KEY, id);
-  } catch {
-    // 저장 못 해도 이번 화면에는 적용된다
-  }
+  };
 }

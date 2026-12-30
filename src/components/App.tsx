@@ -39,8 +39,7 @@ import { MenuDrawer, TopNav, VIEWS, type View } from "./AppNav";
 import { CollectStatus } from "./CollectStatus";
 import { DetailPanel, type Selection } from "./DetailPanel";
 import { useNarrow } from "./hooks";
-import { THEMES, type ThemeId } from "./palette";
-import { loadThemeId, makeTheme, PAGE_WIDTH, saveThemeId } from "./theme";
+import { makeTheme, PAGE_WIDTH } from "./theme";
 import { BriefingPage } from "./BriefingPage";
 import { dayStart, relativeTime } from "./format";
 import { setNameEnglish, setNameReadings, sourceLabel } from "./text";
@@ -237,8 +236,7 @@ export default function App() {
   const initial = useMemo(readUrl, []);
 
   const [lang, setLangState] = useState<Lang>(() => initial.lang ?? detectLang());
-  const [themeId, setThemeId] = useState<ThemeId>(loadThemeId);
-  const theme = useMemo(() => makeTheme(themeId, FONT_STACK[lang]), [themeId, lang]);
+  const theme = useMemo(() => makeTheme(FONT_STACK[lang]), [lang]);
   const [view, setViewState] = useState<View>(initial.view);
   const [newsQuery, setNewsQuery] = useState(isVulnView(initial.view) ? "" : initial.q);
   const [vulnQuery, setVulnQuery] = useState(isVulnView(initial.view) ? initial.q : "");
@@ -383,11 +381,6 @@ export default function App() {
     const timer = window.setTimeout(loadArticles, 1500);
     return () => window.clearTimeout(timer);
   }, [topics, loadArticles]);
-
-  // Safari 상단 바 색을 고른 테마의 상단 띠와 맞춘다 (첫 화면은 index.astro가 미리 맞춰 둔다)
-  useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEMES[themeId].header);
-  }, [themeId]);
 
   // 상세 패널을 닫으면 연 곳(목록 항목 등)으로 포커스를 돌려준다 (키보드·화면 낭독기 사용자가 목록에서 위치를 잃지 않게).
   // 패널은 열리자마자 포커스를 가져가므로, 패널 밖에서 마지막으로 포커스를 받은 요소를 계속 기억해 둔다
@@ -603,11 +596,6 @@ export default function App() {
     scroller.current?.scrollTo({ top: 0 });
   };
 
-  const setTheme = (id: ThemeId) => {
-    setThemeId(id);
-    saveThemeId(id);
-  };
-
   /** 휴대폰의 검색 버튼: 검색칸이 없는 화면(브리핑)이면 토픽 전체로 가서 검색칸에 커서를 둔다 */
   const focusSearch = () => {
     if (view === "briefing") setView("all");
@@ -681,8 +669,6 @@ export default function App() {
         <AppHeader
           lang={lang}
           setLang={setLang}
-          theme={themeId}
-          setTheme={setTheme}
           narrow={narrow}
           menuOpen={menuOpen}
           openMenu={() => setMenuOpen(true)}
@@ -706,7 +692,7 @@ export default function App() {
             open={menuOpen}
             onClose={() => setMenuOpen(false)}
             counts={counts}
-            footer={meta?.updatedAt && <CollectStatus lang={lang} meta={meta} compact={false} />}
+            footer={meta?.updatedAt && <CollectStatus lang={lang} meta={meta} />}
           />
         )}
         <div className={s.scroll} ref={scroller}>
@@ -743,9 +729,7 @@ export default function App() {
                     narrow={narrow}
                     briefings={briefings ?? []}
                     topics={topics}
-                    vulns={vulns}
                     onOpen={(id) => setSelection({ kind: "topic", id })}
-                    onVuln={(id) => setSelection({ kind: "kev", id })}
                     onSearch={searchAll}
                     onGo={setView}
                     onOrder={setOrder}

@@ -1,16 +1,28 @@
-// 상단 띠: 사이트 이름 · 검색 · 수집 상태 · 설정(테마·언어). 휴대폰은 검색 버튼 · 설정 · 메뉴
-import { Button, SearchBox, Tooltip, makeStyles, tokens } from "@fluentui/react-components";
-import { ChevronDownRegular, SearchRegular, ShieldRegular } from "@fluentui/react-icons";
+// 상단 띠: 사이트 이름 · 검색 · 언어 · 수집 상태. 휴대폰은 검색 버튼 · 언어 · 메뉴
+import {
+  Button,
+  Menu,
+  MenuItemRadio,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  SearchBox,
+  Tooltip,
+  makeStyles,
+  tokens,
+} from "@fluentui/react-components";
+import { ChevronDownRegular, LocalLanguageRegular, SearchRegular, ShieldRegular } from "@fluentui/react-icons";
 import type { Meta } from "../../shared/types";
-import { STRINGS, type Lang } from "../i18n";
+import { LANG_NAMES, STRINGS, type Lang } from "../i18n";
 import { CollectStatus } from "./CollectStatus";
-import type { ThemeId } from "./palette";
-import { Settings } from "./Settings";
-import { HEADER_HEIGHT, PAGE_WIDTH, sg } from "./theme";
+import { THEME } from "./palette";
+import { HEADER_HEIGHT, PAGE_WIDTH } from "./theme";
+
+const LANGS = Object.keys(LANG_NAMES) as Lang[];
 
 const useStyles = makeStyles({
-  // Safari 상단 바 색(theme-color)도 이 바탕색과 맞춘다 (App.tsx, index.astro)
-  bar: { flexShrink: 0, position: "relative", zIndex: 2, backgroundColor: sg.header, color: sg.onHeader },
+  // Safari 상단 바 색(theme-color)도 이 바탕색과 맞춘다 (index.astro)
+  bar: { flexShrink: 0, position: "relative", zIndex: 2, backgroundColor: THEME.header, color: THEME.onHeader },
   inner: {
     boxSizing: "border-box",
     height: HEADER_HEIGHT,
@@ -26,7 +38,7 @@ const useStyles = makeStyles({
     display: "flex",
     alignItems: "center",
     gap: "10px",
-    // 나머지(검색·설정)는 오른쪽 끝으로
+    // 나머지(검색·언어)는 오른쪽 끝으로
     marginRight: "auto",
     padding: "4px",
     marginLeft: "-6px",
@@ -69,8 +81,6 @@ const useStyles = makeStyles({
 interface Props {
   lang: Lang;
   setLang: (l: Lang) => void;
-  theme: ThemeId;
-  setTheme: (id: ThemeId) => void;
   narrow: boolean;
   menuOpen: boolean;
   openMenu: () => void;
@@ -120,8 +130,25 @@ export function AppHeader(p: Props) {
             />
           </Tooltip>
         )}
-        {!narrow && meta?.updatedAt && <CollectStatus lang={lang} meta={meta} compact className={s.button} />}
-        <Settings lang={lang} setLang={p.setLang} theme={p.theme} setTheme={p.setTheme} narrow={narrow} className={s.button} />
+        <Menu checkedValues={{ lang: [lang] }} onCheckedValueChange={(_, d) => p.setLang(d.checkedItems[0] as Lang)}>
+          <MenuTrigger disableButtonEnhancement>
+            <Tooltip content={t.language} relationship={narrow ? "label" : "description"}>
+              <Button appearance="transparent" className={s.button} icon={<LocalLanguageRegular />}>
+                {narrow ? null : LANG_NAMES[lang]}
+              </Button>
+            </Tooltip>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              {LANGS.map((x) => (
+                <MenuItemRadio key={x} name="lang" value={x} lang={x}>
+                  {LANG_NAMES[x]}
+                </MenuItemRadio>
+              ))}
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        {!narrow && meta?.updatedAt && <CollectStatus lang={lang} meta={meta} onHeader className={s.button} />}
         {narrow && (
           <Button
             appearance="transparent"
