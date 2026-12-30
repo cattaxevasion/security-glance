@@ -49,13 +49,12 @@ const useStyles = makeStyles({
     borderRight: `1px solid ${tokens.colorNeutralStroke2}`,
   },
   body: { paddingTop: "12px", paddingLeft: "8px", paddingRight: "8px" },
-  // 터미널 메뉴: 고정폭 글꼴, 선택 항목은 초록 글자 + 앞에 프롬프트(>)
+  // 터미널 메뉴: 선택 항목은 초록 글자 + 앞에 프롬프트(>)
   navItem: {
     backgroundColor: "transparent",
     borderRadius: tokens.borderRadiusMedium,
     paddingLeft: "28px",
     position: "relative",
-    fontFamily: tokens.fontFamilyMonospace,
     fontSize: tokens.fontSizeBase200,
     color: tokens.colorNeutralForeground2,
     ":hover": { backgroundColor: tokens.colorSubtleBackgroundHover, color: tokens.colorNeutralForeground1Hover },
@@ -68,6 +67,7 @@ const useStyles = makeStyles({
     '&[aria-current="page"] .fui-NavItem__icon': { color: tokens.colorBrandForeground1 },
     '&[aria-current="page"]::before': {
       content: '">"',
+      fontFamily: tokens.fontFamilyMonospace,
       position: "absolute",
       left: "10px",
       color: tokens.colorBrandForeground1,
@@ -77,11 +77,10 @@ const useStyles = makeStyles({
   },
   section: {
     paddingLeft: "10px",
-    fontFamily: tokens.fontFamilyMonospace,
     color: tokens.colorNeutralForeground4,
     fontSize: tokens.fontSizeBase100,
-    letterSpacing: "0.12em",
-    "::before": { content: '"# "' },
+    letterSpacing: "0.04em",
+    "::before": { content: '"# "', fontFamily: tokens.fontFamilyMonospace },
   },
   item: { display: "flex", alignItems: "center", width: "100%", gap: "8px" },
   // 지난 방문 이후 새 소식 수
@@ -94,10 +93,12 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase100,
     fontWeight: tokens.fontWeightSemibold,
     lineHeight: "16px",
+    fontFamily: tokens.fontFamilyMonospace,
   },
   freshThenCount: { marginLeft: "6px" },
   count: {
     marginLeft: "auto",
+    fontFamily: tokens.fontFamilyMonospace,
     color: tokens.colorNeutralForeground3,
     fontSize: tokens.fontSizeBase200,
     fontVariantNumeric: "tabular-nums",
@@ -110,7 +111,6 @@ const useStyles = makeStyles({
     alignItems: "center",
     columnGap: "8px",
     padding: "14px 18px 16px",
-    fontFamily: tokens.fontFamilyMonospace,
     borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
     color: tokens.colorNeutralForeground3,
     fontSize: tokens.fontSizeBase200,
@@ -119,7 +119,7 @@ const useStyles = makeStyles({
   visitorsIcon: { fontSize: "16px", flexShrink: 0 },
   visitorsToday: { marginLeft: "auto" },
   visitorsDot: { color: tokens.colorNeutralForeground4 },
-  visitorsNum: { color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
+  visitorsNum: { fontFamily: tokens.fontFamilyMonospace, color: tokens.colorNeutralForeground1, fontWeight: tokens.fontWeightSemibold },
 });
 
 interface Props {

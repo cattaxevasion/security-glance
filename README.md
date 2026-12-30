@@ -165,7 +165,7 @@ GitHub Pages는 응답 헤더를 정할 수 없어 `astro.config.mjs`의 `securi
 - 오늘의 브리핑은 일본 시간 오전 6시가 지난 뒤 첫 실행에서 만든다.
 - 속보 감시 Worker는 새 기사를 찾으면 30분을 기다리지 않고 몇 분 안에 수집기를 부른다.
 - Worker가 3시간 넘게 부르지 않으면 예약 실행의 `watchdog` 잡이 실패하고 GitHub가 알림 메일을 보낸다 (수집·배포는 그대로 돈다).
-- 피드는 읽히는데 평소보다 훨씬 오래 새 글이 없는 출처는 화면 오른쪽 위 수집 상태 표시등이 주황색이 되고, 눌러 보면 어느 출처인지 나온다.
+- 피드는 읽히는데 평소보다 훨씬 오래 새 글이 없는 출처는 화면 오른쪽 위 수집 상태 표시등이 노란색이 되고 옆에 '출처 n곳 새 글 없음'이라고 뜬다(좁은 화면은 표시등만). 눌러 보면 어느 출처인지 나온다.
 - main에 push해도 수집과 배포가 바로 돈다.
 
 ## 구조
@@ -187,7 +187,7 @@ worker/                 속보 감시 Worker (Cloudflare). 1분마다 피드를 
 visits/                 방문자 수 Worker (Cloudflare). 데스크톱 메뉴 맨 아래 '방문자 · 오늘 · 누적'
 .github/workflows/update.yml  수집 → 검사 → data 브랜치에 저장 → 빌드 → GitHub Pages 배포
 scripts/check-i18n.ts   언어 섞임 검사
-scripts/og/, src/share/ 토픽 링크 미리보기 이미지와 공유 페이지 (이미지는 화면 테마와 따로 자기 색과 Pretendard 글꼴을 쓴다)
+scripts/og/, src/share/ 토픽 링크 미리보기 이미지와 공유 페이지 (화면과 같은 색과 글꼴. 디자인을 바꾸면 `src/share/og.ts`의 `OG_VERSION`을 올리고, `npm run og -- site`로 기본 이미지 `public/og.png`를 다시 그려 커밋한다)
 src/pages/t/[id].astro  토픽 공유 페이지 (링크 미리보기에 토픽 제목·요약, 열면 사이트의 그 토픽으로). 일본어는 /ja/t/[id]/, 영어는 /en/t/[id]/
 shared/topic-files.ts   화면용 토픽 파일을 언어별로 나누고 합치기 (수집기·화면·빌드·검사가 같이 씀)
 data/                   내부 상태: state.json(제외·실패·다시 판정 기록), merge-checked.json(토픽 합치기 기록), briefing-log.json(브리핑 후보와 건너뛴 이유),
@@ -200,7 +200,8 @@ scripts/collect/facts.ts    모델 없이 하는 요약 점검: 언어마다 다
 scripts/collect/usage.ts    API 사용량 기록. 실행 기록에도 남고, 하루 어림이 2달러를 넘으면 경고. 모델을 바꾸면 여기 단가도 고친다
 scripts/collect/dedupe.ts   출처가 주소를 바꿔 다시 들어온 같은 글 거르기 (제목이나 주소 끝이 같고 게시일이 이틀 안)
 src/components/         화면 (React + Fluent 컴포넌트): AppHeader, AppNav, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
-                        theme.ts(터미널 테마: 늘 어두운 화면, 검정 + 초록 강조 + 경보 빨강, 라벨·숫자는 고정폭 글꼴. 색·모서리·선은 여기서만 바꾼다)
+                        theme.ts(터미널 테마: 늘 어두운 화면, 검정 + 초록 강조 + 경보 빨강, 고정폭 글꼴은 숫자·CVE 번호에만. 모서리·선은 여기서만 바꾼다)
+                        palette.ts(화면과 링크 미리보기 이미지가 같이 쓰는 색)
                         motion.ts(Fluent 모션 토큰 기반 애니메이션)
 src/i18n.ts             한/日/英 화면 글자와 태그 라벨
 ```

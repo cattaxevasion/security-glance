@@ -2,7 +2,7 @@
 // - 아직 안 찍힌 글자도 투명하게 자리를 차지해서 줄바꿈·높이가 처음부터 끝까지 같다 (화면이 밀리지 않는다)
 // - 글자 자체는 처음부터 문서에 다 있어서 화면 낭독기·검색·복사는 전체 문장을 그대로 읽는다
 // - 같은 글은 한 번만 찍는다 (다른 화면에 다녀와도 다시 찍지 않음). 'prefers-reduced-motion'이면 바로 다 보여준다
-import { makeStyles, tokens } from "@fluentui/react-components";
+import { makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { nb } from "./NoBreak";
 
@@ -23,10 +23,16 @@ const useStyles = makeStyles({
       width: "0.5em",
       height: "1em",
       backgroundColor: tokens.colorBrandForeground1,
+    },
+  },
+  // 다 찍으면 네 번 깜빡이고 사라진다. 계속 깜빡이면 글을 읽는 내내 눈에 걸린다 (WCAG 2.2.2: 5초 안에 멈추기)
+  cursorEnd: {
+    "::after": {
       animationName: { "0%, 49%": { opacity: 1 }, "50%, 100%": { opacity: 0 } },
       animationDuration: "1s",
-      animationIterationCount: "infinite",
-      "@media (prefers-reduced-motion: reduce)": { animationName: "none" },
+      animationIterationCount: 4,
+      animationFillMode: "forwards",
+      "@media (prefers-reduced-motion: reduce)": { display: "none" },
     },
   },
 });
@@ -44,7 +50,11 @@ export function Typewriter({ text, delay = 350 }: { text: string; delay?: number
   const skip = () => played.has(text) || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [n, setN] = useState(() => (skip() ? chars.length : 0));
 
+  // 이번에 찍은 적이 있을 때만 커서를 그린다 (이미 본 글에는 커서도 없다)
+  const [typing, setTyping] = useState(false);
+
   useEffect(() => {
+    setTyping(!skip());
     if (skip()) {
       setN(chars.length);
       return;
@@ -74,7 +84,7 @@ export function Typewriter({ text, delay = 350 }: { text: string; delay?: number
   return (
     <>
       {done ? nb(text) : chars.slice(0, n).join("")}
-      <span className={s.cursor} aria-hidden />
+      {typing && <span className={mergeClasses(s.cursor, done && s.cursorEnd)} aria-hidden />}
       {!done && <span className={s.rest}>{chars.slice(n).join("")}</span>}
     </>
   );

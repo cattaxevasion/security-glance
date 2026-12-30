@@ -182,6 +182,10 @@ const ko = {
   neverAdded: "추가된 기사 없음",
   sourceQuiet: (ago: string) => `새 글 끊김, 마지막 글 ${ago}`,
   sourcesQuiet: (names: string) => `새 글이 끊긴 출처: ${names}`,
+  /** 링크 미리보기 기본 이미지의 문구 */
+  siteTagline: "일본·국제 보안 이슈를 매일 아침 한눈에",
+  quietShort: (n: number) => `출처 ${n}곳 새 글 없음`,
+  failedShort: (n: number) => `출처 ${n}곳 읽기 실패`,
   visitors: "방문자",
   visitorsToday: "오늘",
   visitorsTotal: "누적",
@@ -359,6 +363,10 @@ const ja: Strings = {
   neverAdded: "追加された記事なし",
   sourceQuiet: (ago: string) => `更新停止の可能性、最新記事 ${ago}`,
   sourcesQuiet: (names: string) => `更新が止まっている可能性のある出典: ${names}`,
+  /** 링크 미리보기 기본 이미지의 문구 */
+  siteTagline: "日本・国際のセキュリティニュースを毎朝ひと目で",
+  quietShort: (n: number) => `出典${n}件が更新停止`,
+  failedShort: (n: number) => `出典${n}件を取得できず`,
   visitors: "訪問者",
   visitorsToday: "今日",
   visitorsTotal: "累計",
@@ -534,6 +542,10 @@ const en: Strings = {
   neverAdded: "no articles added",
   sourceQuiet: (ago: string) => `feed went quiet, latest post ${ago}`,
   sourcesQuiet: (names: string) => `Sources that went quiet: ${names}`,
+  /** 링크 미리보기 기본 이미지의 문구 */
+  siteTagline: "Security news from Japan and abroad, every morning",
+  quietShort: (n: number) => `${n} ${n === 1 ? "source" : "sources"} quiet`,
+  failedShort: (n: number) => `${n} ${n === 1 ? "source" : "sources"} failed`,
   visitors: "Visitors",
   visitorsToday: "Today",
   visitorsTotal: "Total",

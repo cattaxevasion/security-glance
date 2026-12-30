@@ -27,8 +27,8 @@ import { ATTACK_TYPES, SECTORS, type Region } from "../../shared/taxonomy";
 import type { Topic } from "../../shared/types";
 import { LOCALE, REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import { FilterPill } from "./FilterPill";
-import { dayStart, timeOfDay } from "./format";
-import { FreshMark, SourceAvatars } from "./marks";
+import { dayStart, relativeTime, timeOfDay } from "./format";
+import { Flag, FreshMark } from "./marks";
 import { stagger, useMotion } from "./motion";
 import { PageTitle, usePageStyles } from "./page";
 import { namesOf, sourceLabel, summaryOf, titleOf } from "./text";
@@ -78,8 +78,8 @@ const useStyles = makeStyles({
     },
   },
   // 달력 모양 날짜 타일
-  dateWrap: { position: "relative", alignSelf: "start" },
   date: {
+    alignSelf: "start",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
@@ -93,11 +93,12 @@ const useStyles = makeStyles({
     width: "100%",
     textAlign: "center",
     padding: "1px 0",
-    fontSize: tokens.fontSizeBase100,
-    lineHeight: "14px",
+    fontSize: "11px",
+    lineHeight: "16px",
     fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorNeutralForegroundOnBrand,
-    backgroundColor: tokens.colorPaletteRedBackground3,
+    // 모든 줄에 서는 칸이라 조용한 회색으로 (빨강은 '주목'에만)
+    color: tokens.colorNeutralForeground2,
+    backgroundColor: tokens.colorNeutralBackground6,
   },
   dateDay: {
     fontSize: "20px",
@@ -105,22 +106,12 @@ const useStyles = makeStyles({
     fontWeight: tokens.fontWeightSemibold,
     color: tokens.colorNeutralForeground1,
   },
-  live: {
-    position: "absolute",
-    top: "-3px",
-    right: "-3px",
-    width: "10px",
-    height: "10px",
-    borderRadius: "50%",
-    border: `2px solid ${tokens.colorNeutralBackground1}`,
-    backgroundColor: tokens.colorPaletteRedBackground3,
-  },
   body: { minWidth: 0 },
   orgs: {
     fontSize: tokens.fontSizeBase200,
     lineHeight: "18px",
     fontWeight: tokens.fontWeightSemibold,
-    color: tokens.colorPaletteRedForeground1,
+    color: tokens.colorNeutralForeground3,
     marginBottom: "2px",
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -128,6 +119,7 @@ const useStyles = makeStyles({
   },
   title: {
     display: "-webkit-box",
+    maxWidth: "920px",
     WebkitLineClamp: "2",
     WebkitBoxOrient: "vertical",
     overflow: "hidden",
@@ -139,6 +131,7 @@ const useStyles = makeStyles({
   },
   summary: {
     display: "-webkit-box",
+    maxWidth: "920px",
     WebkitLineClamp: "2",
     WebkitBoxOrient: "vertical",
     overflow: "hidden",
@@ -158,17 +151,8 @@ const useStyles = makeStyles({
     lineHeight: "16px",
     color: tokens.colorNeutralForeground3,
   },
-  metaIcon: { display: "inline-flex", alignItems: "center", gap: "6px" },
-  priority: {
-    display: "inline-flex",
-    alignItems: "center",
-    height: "18px",
-    padding: "0 6px",
-    borderRadius: tokens.borderRadiusSmall,
-    backgroundColor: tokens.colorPaletteRedBackground1,
-    color: tokens.colorPaletteRedForeground1,
-    fontWeight: tokens.fontWeightSemibold,
-  },
+  // 최근 24시간 안에 새 기사가 붙은 사건
+  updated: { color: tokens.colorNeutralForeground1 },
   chevron: {
     display: "none",
     alignSelf: "center",
@@ -260,10 +244,12 @@ export function IncidentsPage(p: Props) {
   const month = (d: Date) => new Intl.DateTimeFormat(LOCALE[lang], { month: "short" }).format(d);
   const title = (x: Topic) => titleOf(lang, x);
   const summary = (x: Topic) => summaryOf(lang, x)[0] ?? "";
-  const isLive = (x: Topic) => Date.now() - Date.parse(x.lastUpdated) < 86400_000;
+  // 처음 나온 뒤에 새 기사가 붙은 사건만. 막 올라온 사건은 날짜와 시각이 이미 보여준다
+  const isUpdated = (x: Topic) =>
+    Date.now() - Date.parse(x.lastUpdated) < 86400_000 && Date.parse(x.lastUpdated) - Date.parse(x.firstSeen) > 3600_000;
 
   return (
-    <div className={mergeClasses(ps.page, ps.reading)}>
+    <div className={ps.page}>
       <PageTitle>{t.incidentsTitle}</PageTitle>
       <Text className={ps.desc}>{t.incidentsDesc}</Text>
 
@@ -279,24 +265,11 @@ export function IncidentsPage(p: Props) {
 
       <StatGrid tiles={4} key={region}>
         <HeroStat lang={lang} label={t.incidents7d} value={stats.week} bars={stats.daily} />
-        <StatTile index={1} color={tokens.colorBrandForeground1} label={t.jpShare} value={stats.jp} sub={pctOf(stats.jp)} />
-        <StatTile
-          index={2}
-          color={tokens.colorPaletteBerryForeground1}
-          label={t.ransomShare}
-          value={stats.ransom}
-          sub={pctOf(stats.ransom)}
-        />
-        <StatTile
-          index={3}
-          color={tokens.colorPaletteDarkOrangeForeground1}
-          label={t.leakShare}
-          value={stats.leak}
-          sub={pctOf(stats.leak)}
-        />
+        <StatTile index={1} label={t.jpShare} value={stats.jp} sub={pctOf(stats.jp)} />
+        <StatTile index={2} label={t.ransomShare} value={stats.ransom} sub={pctOf(stats.ransom)} />
+        <StatTile index={3} label={t.leakShare} value={stats.leak} sub={pctOf(stats.leak)} />
         <StatTile
           index={4}
-          color={tokens.colorPaletteTealForeground2}
           label={t.topSector}
           text={stats.topSector}
           sub={stats.topSectorN ? t.count(stats.topSectorN) : undefined}
@@ -398,13 +371,10 @@ export function IncidentsPage(p: Props) {
                     }
                   }}
                 >
-                  <span className={s.dateWrap}>
-                    <time className={s.date} dateTime={x.firstSeen} style={{ width: narrow ? 44 : 52 }}>
-                      <span className={s.dateMonth}>{month(d)}</span>
-                      <span className={s.dateDay}>{d.getDate()}</span>
-                    </time>
-                    {isLive(x) && <span className={mergeClasses(s.live, m.pulse)} aria-hidden />}
-                  </span>
+                  <time className={s.date} dateTime={x.firstSeen} style={{ width: narrow ? 44 : 52 }}>
+                    <span className={s.dateMonth}>{month(d)}</span>
+                    <span className={s.dateDay}>{d.getDate()}</span>
+                  </time>
                   <div className={s.body}>
                     {namesOf(lang, x.entities.orgs).length > 0 && (
                       <div className={s.orgs}>
@@ -415,16 +385,14 @@ export function IncidentsPage(p: Props) {
                     {summary(x) && <div className={s.summary}>{nb(summary(x))}</div>}
                     <div className={s.meta}>
                       {isFresh(x, p.lastVisit) && <FreshMark lang={lang} />}
-                      {x.importance >= PRIORITY_THRESHOLD && <span className={s.priority}>{t.priority}</span>}
+                      {x.importance >= PRIORITY_THRESHOLD && <Flag tone="alert">{t.priority}</Flag>}
                       <span>{timeOfDay(lang, x.firstSeen)}</span>
+                      {isUpdated(x) && <span className={s.updated}>{t.updated(relativeTime(lang, x.lastUpdated))}</span>}
                       <span>{x.regions.map((r) => REGION_LABELS[lang][r]).join(" · ")}</span>
                       {x.sectors.length > 0 && <span>{x.sectors.map((v) => tagLabel(lang, v)).join(", ")}</span>}
                       {x.attackTypes.length > 0 && <span>{x.attackTypes.map((v) => tagLabel(lang, v)).join(", ")}</span>}
                       {x.sources.length > 1 ? (
-                        <span className={s.metaIcon}>
-                          <SourceAvatars sources={x.sources.map((n) => sourceLabel(lang, n))} />
-                          {t.sourcesCount(x.sources.length)}
-                        </span>
+                        <span>{t.sourcesCount(x.sources.length)}</span>
                       ) : (
                         <span>{sourceLabel(lang, x.sources[0])}</span>
                       )}

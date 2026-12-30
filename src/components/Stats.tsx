@@ -4,6 +4,7 @@ import { ChevronRightRegular } from "@fluentui/react-icons";
 import type { CSSProperties, ReactNode } from "react";
 import { LOCALE, STRINGS, type Lang } from "../i18n";
 import { stagger, useCountUp, useMotion } from "./motion";
+import { ALERT, WARN } from "./palette";
 
 const useStyles = makeStyles({
   // 열 수는 칸 수에 따라 바뀌어서 CSS 변수로 받는다 (--cols: 넓은 화면, --cols-mid: 중간, --cols-sm: 휴대폰)
@@ -56,9 +57,10 @@ const useStyles = makeStyles({
   },
   clickable: {
     cursor: "pointer",
-    border: `1px solid ${tokens.colorNeutralStroke2}`,
+    // 버튼 기본 테두리만 지운다. 칸 테두리는 shadow4(1px 선)가 이미 그리므로 여기서 또 그으면 두 겹이 된다
+    // (휴대폰은 tile의 왼쪽 구분선만 남긴다)
+    "@media (min-width: 641px)": { borderTopWidth: 0, borderRightWidth: 0, borderBottomWidth: 0, borderLeftWidth: 0 },
     ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
-    "@media (max-width: 640px)": { borderTopWidth: 0, borderRightWidth: 0, borderBottomWidth: 0 },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "1px" },
   },
   label: {
@@ -122,7 +124,7 @@ const useStyles = makeStyles({
     fontWeight: tokens.fontWeightBold,
     fontFamily: tokens.fontFamilyMonospace,
     fontVariantNumeric: "tabular-nums",
-    color: tokens.colorBrandForeground1,
+    color: tokens.colorNeutralForeground1Hover,
   },
   bars: {
     display: "flex",
@@ -210,8 +212,8 @@ export function StatTile(p: {
   value?: number;
   text?: string;
   sub?: string;
-  /** 숫자 색 (테마 토큰이라 다크 모드에서도 맞는다) */
-  color: string;
+  /** 숫자는 기본이 흰색이다. alert(지금 위험)·warn(기한 임박)일 때만 색을 쓰고, 0이면 다시 흰색 */
+  tone?: "alert" | "warn";
   index: number;
   onClick?: () => void;
 }) {
@@ -219,6 +221,7 @@ export function StatTile(p: {
   const m = useMotion();
   const n = useCountUp(p.value ?? 0);
   const Tag = p.onClick ? "button" : "div";
+  const color = p.tone && p.value ? (p.tone === "alert" ? ALERT : WARN) : tokens.colorNeutralForeground1Hover;
   return (
     <Tag
       className={mergeClasses(s.tile, p.onClick && s.clickable, m.enter)}
@@ -230,11 +233,11 @@ export function StatTile(p: {
         {p.onClick && <ChevronRightRegular className={s.chevron} aria-hidden />}
       </Caption1>
       {p.text !== undefined ? (
-        <span className={s.text} style={{ color: p.color }} title={p.text}>
+        <span className={s.text} style={{ color }} title={p.text}>
           {p.text}
         </span>
       ) : (
-        <span className={s.num} style={{ color: p.color }}>
+        <span className={s.num} style={{ color }}>
           {n.toLocaleString()}
         </span>
       )}
