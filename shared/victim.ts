@@ -3,7 +3,7 @@
 // 공격받지 않은 회사를 올리는 것이 빠뜨리는 것보다 나쁘므로, 제목으로 확인되지 않으면 올리지 않는다.
 import type { Topic } from "./types";
 
-type Input = Pick<Topic, "nature" | "digest" | "weak" | "regions" | "titleKo" | "titleJa" | "titleEn"> & {
+type Input = Pick<Topic, "nature" | "digest" | "regions" | "titleKo" | "titleJa" | "titleEn"> & {
   entities: Pick<Topic["entities"], "orgs">;
 };
 
@@ -26,7 +26,8 @@ const bare = (org: string) =>
 
 /** 공격받은 조직의 이름 (원문 표기). 확실하지 않으면 undefined */
 export function victimOf(t: Input): string | undefined {
-  if (t.nature !== "사건" || t.digest || t.weak) return undefined;
+  // 본문을 못 읽은 글(weak)도 받는다: 어차피 제목으로만 확인한다
+  if (t.nature !== "사건" || t.digest) return undefined;
   if (!ATTACKED.test(t.titleKo) || NOT_ATTACK.test(t.titleKo)) return undefined;
   const titles = plain([t.titleKo, t.titleJa, t.titleEn].join("|"));
   // 기사에 가장 많이 나온 조직이 맨 앞에 온다. 일본 기사는 '운영 회사 → 서비스 이름' 순서가 많아 두 번째까지 본다

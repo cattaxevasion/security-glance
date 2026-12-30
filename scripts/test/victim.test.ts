@@ -19,6 +19,11 @@ test("제목에 나온 피해 회사를 고른다", () => {
   );
 });
 
+test("본문을 못 읽은 글도 제목으로 확인되면 고른다", () => {
+  const t = topic("ezTaxReturn 데이터 유출, 260만 명 영향", "", "ezTaxReturn Data Breach", ["ezTaxReturn"], { weak: true });
+  assert.equal(victimOf(t), "ezTaxReturn");
+});
+
 test("일본 기사는 운영 회사가 제목에 없으면 서비스 이름을 고른다", () => {
   const orgs = ["サードウェーブ", "ドスパラ", "Yotpo"];
   const t = topic("드스파라 부정 접속, 고객 개인정보 유출 가능성", "ドスパラに不正アクセス", "", orgs, { regions: ["JP"] });
