@@ -23,10 +23,10 @@ const CACHE = ".og-cache";
 const MAX_DRAW = Number(process.env.OG_MAX_DRAW ?? 150);
 const FONTS = "node_modules/@fontsource";
 /**
- * 화면과 같은 글꼴 (한국어·영어 SUIT, 일본어 Zen Kaku Gothic New). 앞에서부터 글자가 있는 글꼴로 그린다.
+ * 화면과 같은 글꼴 (한국어·영어 SUIT, 일본어 Noto Sans JP). 앞에서부터 글자가 있는 글꼴로 그린다.
  * 둘에 없는 기호(물결표·별표 같은 것)는 맨 뒤의 Pretendard가 받는다. satori는 woff2를 읽지 못해 woff를 쓴다.
  */
-const SANS = { ko: "S, ZL, ZX, Z, F", ja: "ZL, ZX, Z, S, F", en: "S, ZL, ZX, Z, F" };
+const SANS = { ko: "S, NL, NX, N, F", ja: "NL, NX, N, S, F", en: "S, NL, NX, N, F" };
 /** 그림 배율과 바닥 띠 높이 */
 const ART_SCALE = 1.02;
 const FLOOR = Math.round(SCENE.floor * ART_SCALE);
@@ -277,26 +277,26 @@ function SiteCard() {
 
 async function main() {
   const started = Date.now();
-  // 굵은 글자는 화면의 제목과 같은 굵기로: SUIT 600, Zen 500 (700이라고 이름만 붙인다)
+  // 굵은 글자는 화면의 제목과 같은 굵기로: SUIT 600, Noto 500 (700이라고 이름만 붙인다)
   const suit = async (weight: 400 | 700, file: string) => ({
     name: "S",
     weight,
     data: await readFile(`node_modules/@sun-typeface/suit/fonts/static/otf/SUIT-${file}.otf`),
   });
-  const zen = async (name: string, subset: string) =>
+  const noto = async (name: string, subset: string) =>
     Promise.all(
       ([400, 700] as const).map(async (weight) => ({
         name,
         weight,
-        data: await readFile(join(FONTS, "zen-kaku-gothic-new/files", `zen-kaku-gothic-new-${subset}-${weight === 700 ? 500 : 400}-normal.woff`)),
+        data: await readFile(join(FONTS, "noto-sans-jp/files", `noto-sans-jp-${subset}-${weight === 700 ? 500 : 400}-normal.woff`)),
       })),
     );
   const fonts = [
     await suit(400, "Regular"),
     await suit(700, "SemiBold"),
-    ...(await zen("ZL", "latin")),
-    ...(await zen("ZX", "latin-ext")),
-    ...(await zen("Z", "japanese")),
+    ...(await noto("NL", "latin")),
+    ...(await noto("NX", "latin-ext")),
+    ...(await noto("N", "japanese")),
     {
       name: "F",
       weight: 700 as const,

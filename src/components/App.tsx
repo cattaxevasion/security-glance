@@ -19,8 +19,8 @@ import { CheckmarkCircleFilled } from "@fluentui/react-icons";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 // 글꼴은 획이 가는 것으로, 굵기는 본문 400과 제목용 500~600만 쓴다 (theme.ts)
 import "../fonts.css";
-import "@fontsource/zen-kaku-gothic-new/400.css";
-import "@fontsource/zen-kaku-gothic-new/500.css";
+import "@fontsource/noto-sans-jp/400.css";
+import "@fontsource/noto-sans-jp/500.css";
 import "@fontsource-variable/figtree";
 import type { Region } from "../../shared/taxonomy";
 import { joinTopics, topicFile, type TopicCore, type TopicPart, type TopicTexts } from "../../shared/topic-files";

@@ -1,5 +1,5 @@
 /* 화면 글꼴. 어느 언어가 어떤 글꼴을 쓰는지는 i18n.ts의 FONT_STACK에서 정한다.
-   Zen Kaku Gothic New(일본어)와 Figtree(SUIT에 없는 é·ō 같은 글자)는 App.tsx가 패키지의 CSS를 그대로 부른다. */
+   Noto Sans JP(일본어)와 Figtree(SUIT에 없는 é·ō 같은 글자)는 App.tsx가 패키지의 CSS를 그대로 부른다. */
 
 /* 한국어. 라이선스(OFL)가 SUIT라는 이름을 예약해 두어서, 파일을 조각내지 않고 원본을 그대로 쓴다 */
 @font-face {
