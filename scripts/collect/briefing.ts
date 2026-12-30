@@ -2,6 +2,7 @@
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { Briefing, NewsItem, Topic, VulnData } from "../../shared/types";
+import { choose, PICK_PROMPT, VerdictSchema, type BriefingLog } from "./pick";
 import { anthropic, EN_RULES, MODEL, SummaryRefused, type Effort } from "./summarize";
 import { affectedCount } from "./facts";
 import { KEV_POINTS, SOURCE_POINTS, topicWeight } from "./topics";
@@ -17,10 +18,17 @@ const CANDIDATES = 12;
  * 세 언어를 쓰므로 첫 단계도 넉넉하게. 12000일 때는 8번 중 5번이 잘려서 요금을 두 번 내고 생각을 덜 하는(low) 다음 단계로 만들었다.
  * 상한은 쓴 만큼만 요금이 나가므로 크게 잡아도 비용이 늘지 않는다
  */
-const LADDER: { model: string; maxTokens: number; effort: Effort }[] = [
+type Step = { model: string; maxTokens: number; effort: Effort };
+const LADDER: Step[] = [
   { model: process.env.BRIEFING_MODEL ?? MODEL, maxTokens: 24000, effort: "medium" },
   { model: process.env.BRIEFING_MODEL ?? MODEL, maxTokens: 16000, effort: "low" },
   { model: process.env.FIX_MODEL ?? "claude-sonnet-5-5", maxTokens: 16000, effort: "medium" },
+];
+
+/** 실을 토픽을 정하는 단계. 판정만 하므로 짧다. 둘 다 실패하면 순위대로 싣는다 */
+const PICK_LADDER: Step[] = [
+  { model: process.env.BRIEFING_MODEL ?? MODEL, maxTokens: 12000, effort: "medium" },
+  { model: process.env.FIX_MODEL ?? "claude-sonnet-5-5", maxTokens: 12000, effort: "medium" },
 ];
 
 /** 오늘 날짜 (일본 시간, YYYY-MM-DD) */
@@ -63,19 +71,16 @@ const BriefingSchema = z.object({
 
 const PROMPT = `보안 뉴스 사이트의 "오늘의 브리핑"을 씁니다. 독자는 보안관제(SOC) 직무를 준비하는 학습자이고, 아침에 3분 안에 읽습니다.
 
-입력은 지난 하루 남짓 동안의 토픽 후보이고, 오늘의 순위(rank) 순입니다. 순위에는 사건의 성격, 일본 관련, 악용 여부, 브리핑에서 아직 전하지 않은 보도의 매체 수(newSources), 유출된 인원·건수, 처음 나온 뒤 지난 날수(daysSinceFirst)가 이미 들어 있습니다. 이 중 오늘 꼭 알아야 할 3~5개를 고릅니다.
-- 위에서부터 고르고, 아래 이유가 있을 때만 건너뜁니다.
-- 비슷한 토픽이 여러 개면 순위가 높은 하나만 고릅니다.
-- 순위는 유출 건수 말고는 피해의 크기를 모릅니다. 공격이 아닌 실수로 생긴 작은 유출(기기 분실, 잘못 보낸 메일, 공개 문서의 가림 처리 누락)과 피해가 작은 사고는 건너뛰고, 피해가 크거나 널리 쓰이는 제품·서비스가 걸린 토픽을 고릅니다.
-- 다만 건수가 적어도 병력·신분증·결제 정보처럼 민감한 정보가 실제로 유출됐거나, 유출된 정보가 부정 결제 등에 이미 쓰였으면 작은 유출로 보지 않습니다. "포함되지 않았다", "확인되지 않았다"는 유출이나 악용으로 치지 않습니다.
-- 영향 범위는 제품이나 피해 조직의 수만으로 보지 않습니다. 수가 적어도 사회에 꼭 필요한 기능(의료, 전력, 행정, 금융 등)이 멈췄거나, 서비스 업체 한 곳의 침해가 여러 고객 조직으로 번졌으면 크게 봅니다.
-- 여러 사건을 모은 정기 보고서, 단순한 제품 출시, 지난 사고의 합의·배상 소식은 건너뜁니다.
-- 다른 후보가 충분하면, 한 가지 종류(예: 일본 기업의 개인정보 유출)로만 채우지 않습니다.
-- daysSinceFirst가 2 이상이면 이어지는 사건입니다. newArticles(오늘 새로 들어온 기사 제목)를 보고 이번에 새로 나온 내용을 중심으로 씁니다.
+입력은 오늘 실을 토픽이고, 싣는 순서대로 놓여 있습니다. 고르는 일은 끝났으므로 하나도 빼지 않고 모두 씁니다.
+
+이어지는 사건(newArticles가 있는 토픽)은 이번에 새로 나온 것을 전합니다.
+- bodyKo의 첫 문장은 newArticles에서 새로 밝혀진 사실로 시작하고, 사건의 배경은 둘째 문장에 짧게 씁니다. 제목도 새로 나온 것을 앞세웁니다.
+- previously는 지난 브리핑에 이미 실은 글입니다. 그 내용을 되풀이하지 않고, 그 뒤에 달라진 것을 씁니다.
+  (×"12월 17일 긴급 패치를 공개했다. 이후 악용이 확인됐다" → ○"CISA가 12월 29일 실제 악용을 확인하고 KEV 목록에 추가했다. 12월 17일 패치가 나온 인증 우회 취약점이다")
 
 필드
 - headlineKo / headlineJa / headlineEn: 오늘의 흐름을 1~2문장으로. (예: "랜섬웨어 피해가 일본 제조업에서 잇따랐고, Ivanti 취약점 악용이 확인됐다.")
-- items[].topic: 고른 토픽의 id (입력 그대로)
+- items[].topic: 토픽의 id (입력 그대로)
 - titleKo / titleJa / titleEn: 짧은 제목 (30자 안팎, 영어는 10단어 안팎)
 - bodyKo / bodyJa / bodyEn: 무슨 일인지 2문장
 - whyKo / whyJa / whyEn: 왜 중요한지 1문장 (영향 범위, 악용 여부, 일본과의 관련 등). 사실만 쓰고, 독자나 이용자에게 무엇을 하라는 말은 쓰지 않습니다. 입력 요약에 업체나 기관의 권고가 있어도 옮기지 않습니다.
@@ -224,13 +229,53 @@ export function rankForBriefing(
   return [...ranked, ...fill];
 }
 
+/** 단계를 차례로 부르며 처음 쓸 만한 답을 돌려준다. 실패 이유는 reasons에 쌓는다 */
+async function ask<S extends z.ZodType, T>(
+  label: string,
+  steps: Step[],
+  system: string,
+  schema: S,
+  payload: unknown,
+  reasons: string[],
+  accept: (r: z.infer<S>, last: boolean) => T | string,
+): Promise<{ value: T; by: string } | null> {
+  for (const [i, step] of steps.entries()) {
+    const by = `${step.model}/${step.maxTokens}`;
+    try {
+      const response = await anthropic(label).messages.parse({
+        model: step.model,
+        max_tokens: step.maxTokens,
+        system,
+        output_config: { format: zodOutputFormat(schema), effort: step.effort },
+        messages: [{ role: "user", content: JSON.stringify(payload) }],
+      });
+      if (response.stop_reason === "refusal") {
+        reasons.push(`${label} ${by}: refusal(${response.stop_details?.category ?? "?"})`);
+        continue;
+      }
+      const r = response.parsed_output;
+      if (!r) {
+        reasons.push(`${label} ${by}: parse failed (stop_reason=${response.stop_reason})`);
+        continue;
+      }
+      const value = accept(r as z.infer<S>, i === steps.length - 1);
+      if (typeof value !== "string") return { value, by };
+      reasons.push(`${label} ${by}: ${value}`);
+    } catch (e) {
+      if (e instanceof SummaryRefused) reasons.push(`${label} ${by}: refused`);
+      else reasons.push(`${label} ${by}: ${describeError(e).slice(0, 120)}`);
+    }
+  }
+  return null;
+}
+
 export async function maybeBriefing(
   topics: Topic[],
   prev: Briefing[],
   force: boolean,
   news: NewsItem[],
   vulns: VulnData | null,
-): Promise<{ briefings: Briefing[]; made: boolean; note?: string }> {
+): Promise<{ briefings: Briefing[]; made: boolean; note?: string; log?: BriefingLog }> {
   const { date } = jstNow();
   if (!force && !briefingDue(prev)) return { briefings: prev, made: false };
 
@@ -238,8 +283,18 @@ export async function maybeBriefing(
   const candidates = rankForBriefing(topics, prev, byId, vulns, Date.now(), date).slice(0, CANDIDATES);
   if (candidates.length === 0) return { briefings: prev, made: false };
 
-  const keys = new Map(candidates.map((c, i) => [`T${i + 1}`, c.topic.id]));
   const kev = new Set(vulns?.kev.map((k) => k.cveID) ?? []);
+  const past = prev.filter((b) => b.date !== date);
+  /** 지난 브리핑에 실은 글 가운데 가장 최근 것 */
+  const previously = (t: Topic) => {
+    const ids = [t.id, ...(t.aliases ?? [])];
+    for (const b of past) {
+      const it = b.items.find((x) => ids.includes(x.topicId));
+      if (it) return { date: b.date, body: it.bodyKo, why: it.whyKo };
+    }
+    return undefined;
+  };
+  const before = new Map(candidates.map((c) => [c.topic.id, previously(c.topic)]));
   const payload = candidates.map(({ topic: t, fresh, newSources, ageDays }, i) => ({
     id: `T${i + 1}`,
     rank: i + 1,
@@ -252,49 +307,54 @@ export async function maybeBriefing(
     daysSinceFirst: Math.floor(ageDays),
     title: t.titleKo,
     summary: t.summaryKo,
-    // 갓 나온 토픽은 요약이 곧 새 소식이라 이어지는 사건에만 넣는다
-    ...(ageDays >= 2 ? { newArticles: fresh.slice(0, 3).map((n) => n.titleKo) } : {}),
+    // 갓 나온 토픽은 요약이 곧 새 소식이라 이어지는 사건에만 넣는다. 제목만으로는 무엇이 새로운지 몰라 옛 내용부터 썼다
+    ...(ageDays >= 2 || before.get(t.id)
+      ? {
+          newArticles: fresh
+            .slice(0, 3)
+            .map((n) => ({ published: n.publishedAt.slice(0, 10), title: n.titleKo, summary: n.summaryKo.slice(0, 3) })),
+        }
+      : {}),
+    ...(before.get(t.id) ? { previously: before.get(t.id) } : {}),
   }));
 
   // 단계마다 실패 이유를 모아 두고, 끝까지 안 되면 한꺼번에 알린다 (data/run.json에 남는다)
   const reasons: string[] = [];
-  for (const step of LADDER) {
-    const label = `${step.model}/${step.maxTokens}`;
-    try {
-      const response = await anthropic("브리핑").messages.parse({
-        model: step.model,
-        max_tokens: step.maxTokens,
-        system: PROMPT,
-        output_config: { format: zodOutputFormat(BriefingSchema), effort: step.effort },
-        messages: [{ role: "user", content: JSON.stringify(payload) }],
-      });
-      if (response.stop_reason === "refusal") {
-        reasons.push(`${label}: refusal(${response.stop_details?.category ?? "?"})`);
-        continue;
-      }
-      const r = response.parsed_output;
-      if (!r) {
-        reasons.push(`${label}: parse failed (stop_reason=${response.stop_reason})`);
-        continue;
-      }
-      const made = toBriefing(r, keys, date);
-      if (!made) {
-        reasons.push(`${label}: no valid items`);
-        continue;
-      }
-      // 앞 단계에서 실패했으면 어떤 단계로 만들었는지와 실패 이유를 남긴다
-      const note = reasons.length ? `${label}로 생성 (앞 단계 실패: ${reasons.join(" / ")})` : undefined;
-      if (note) console.log(`브리핑: ${note}`);
-      return { briefings: [made, ...prev.filter((b) => b.date !== date)].slice(0, KEEP), made: true, note };
-    } catch (e) {
-      if (e instanceof SummaryRefused) reasons.push(`${label}: refused`);
-      else reasons.push(`${label}: ${describeError(e).slice(0, 120)}`);
-    }
-  }
-  throw new Error(reasons.join(" / "));
+  const judged = await ask("브리핑 고르기", PICK_LADDER, PICK_PROMPT, VerdictSchema, payload, reasons, (r, last) => {
+    const missing = payload.filter((p) => !r.verdicts.some((v) => v.topic.trim() === p.id)).length;
+    return missing && !last ? `판정 ${missing}개 빠짐` : r.verdicts;
+  });
+  const decisions = choose(candidates, judged?.value ?? [], (id) => !!before.get(id));
+  for (const [i, d] of decisions.entries())
+    console.log(
+      `  ${d.picked ? "★" : " "} ${i + 1}위 ${d.score}점 ${d.title.slice(0, 40)}` +
+        `${d.reason ? ` [${d.reason}]` : ""}${d.overruled ? ` [${d.overruled} 받아들이지 않음]` : ""}${d.note ? ` ${d.note}` : ""}`,
+    );
+
+  const chosen = payload.filter((_, i) => decisions[i].picked);
+  const keys = new Map(chosen.map((p) => [p.id, candidates[p.rank - 1].topic.id]));
+  const written = await ask("브리핑", LADDER, PROMPT, BriefingSchema, chosen, reasons, (r, last) => {
+    const b = toBriefing(r, keys, date);
+    if (!b) return "no valid items";
+    // 빠뜨린 토픽이 있으면 다음 단계로. 마지막 단계면 있는 것만이라도 싣는다
+    return b.items.length < keys.size && !last ? `토픽 ${keys.size - b.items.length}개 빠짐` : b;
+  });
+  if (!written) throw new Error(reasons.join(" / "));
+  const made = written.value;
+  // 앞 단계에서 실패했으면 어떤 단계로 만들었는지와 실패 이유를 남긴다
+  const note = reasons.length
+    ? `${written.by}로 생성${judged ? "" : ", 판정 없이 순위대로"} (앞 단계 실패: ${reasons.join(" / ")})`
+    : undefined;
+  if (note) console.log(`브리핑: ${note}`);
+  return {
+    briefings: [made, ...past].slice(0, KEEP),
+    made: true,
+    note,
+    log: { date, generatedAt: made.generatedAt, decisions },
+  };
 }
 
-/** 모델은 고르고 쓰기만 하고, 싣는 순서는 순위대로 한다 (같은 입력이면 같은 순서가 나오고, 왜 그 자리인지 점수로 설명된다) */
+/** 모델은 쓰기만 하고, 싣는 순서는 순위대로 한다 (같은 입력이면 같은 순서가 나오고, 왜 그 자리인지 점수로 설명된다) */
 export function toBriefing(r: z.infer<typeof BriefingSchema>, keys: Map<string, string>, date: string): Briefing | null {
   const rankOf = new Map([...keys.keys()].map((k, i) => [k, i]));
   const seen = new Set<string>();

@@ -16,6 +16,7 @@ import { splitTopics, TEXT_LANGS, topicFile } from "../../shared/topic-files";
 import type { ArticleRef, Briefing, Meta, NewsItem, RunStats, Topic, VulnData } from "../../shared/types";
 import { BODY_CHARS, extractArticle } from "./article";
 import { briefingDue, jstDate, maybeBriefing, migrateBriefings } from "./briefing";
+import type { BriefingLog } from "./pick";
 import { findSamePost, followMove, linkDuplicateTopics, splitDuplicates } from "./dedupe";
 import {
   auditArticles,
@@ -103,6 +104,9 @@ const RECENT_DAYS = 31;
 /** 없앤 기능의 파일 (랜섬웨어 유출 사이트 게시). data 브랜치에서 실행마다 되살아나지 않게 지운다 */
 const RETIRED_PATHS = ["public/data/leaks.json"];
 const BRIEFINGS_PATH = "public/data/briefings.json";
+/** 브리핑마다 후보와 건너뛴 이유 (화면에는 쓰지 않는다) */
+const BRIEFING_LOG_PATH = "data/briefing-log.json";
+const BRIEFING_LOG_KEEP = 60;
 /** 토픽 다시 합치기에서 이미 물어본 토픽 쌍 (다시 묻지 않는다) */
 const MERGE_CHECKED_PATH = "data/merge-checked.json";
 /** 공개하지 않는 내부 상태: 제외 판정, 실패 횟수 */
@@ -548,14 +552,18 @@ async function main() {
         run.briefingTriedAt = new Date().toISOString();
         run.briefingAttempts = { date: jstDate(), n: attempts + 1 };
       }
-      const { briefings, made, note } = briefingWanted
+      const { briefings, made, note, log } = briefingWanted
         ? await maybeBriefing(topics, prev, forceBriefing, news, vulns)
-        : { briefings: prev, made: false, note: undefined };
+        : { briefings: prev, made: false, note: undefined, log: undefined };
       if (made) {
         console.log(`브리핑 생성: ${briefings[0].date} · ${briefings[0].items.length}건`);
         delete run.briefingError;
         if (note) run.briefingNote = `${new Date().toISOString()} ${note.slice(0, 600)}`;
         else delete run.briefingNote;
+        if (log && !dry) {
+          const logs = await readJson<BriefingLog[]>(BRIEFING_LOG_PATH, []);
+          await writeJson(BRIEFING_LOG_PATH, [log, ...logs].slice(0, BRIEFING_LOG_KEEP));
+        }
       }
       // 언어 점검 3: 브리핑의 일본어·한국어 문장
       const f = await auditBriefings(briefings);
