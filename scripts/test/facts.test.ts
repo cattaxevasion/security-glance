@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { linkDuplicateTopics, samePost, splitDuplicates } from "../collect/dedupe";
-import { bigNumbers, numbersDisagree, repairCves, tidyJa } from "../collect/facts";
+import { affectedCount, bigNumbers, numbersDisagree, repairCves, tidyJa } from "../collect/facts";
 import type { NewsItem, Topic } from "../../shared/types";
 
 test("큰 수 읽기: 세 언어의 표기를 같은 값으로", () => {
@@ -70,4 +70,12 @@ test("중복 정리: 먼저 수집한 기사를 남기고 순서는 그대로", 
   ] as Topic[];
   linkDuplicateTopics(topics, r.dropped);
   assert.deepEqual(topics.map((t) => t.aliases), [["t-older"], ["t-new", "t-older"], undefined]);
+});
+
+test("피해 인원·건수: 가장 큰 값을 읽고, 금액·연도와 작은 수는 세지 않는다", () => {
+  assert.equal(affectedCount(["고객정보 최대 2,757만 건 유출", "직원 16,215명분"]), 27_570_000);
+  assert.equal(affectedCount(["1억 2천만 명의 개인정보"]), 120_000_000);
+  assert.equal(affectedCount(["최대 388만 5,771건"]), 3_885_771);
+  assert.equal(affectedCount(["약 3만8천 개 계정", "1만여 명"]), 38_000);
+  assert.equal(affectedCount(["2026년 12월 8천만 달러 탈취", "용의자 5명 체포"]), null);
 });

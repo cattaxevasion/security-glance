@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { Briefing, NewsItem, Topic, VulnData } from "../../shared/types";
 import { anthropic, EN_RULES, MODEL, SummaryRefused, type Effort } from "./summarize";
+import { affectedCount } from "./facts";
 import { KEV_POINTS, SOURCE_POINTS, topicWeight } from "./topics";
 import { describeError } from "./util";
 
@@ -62,11 +63,11 @@ const BriefingSchema = z.object({
 
 const PROMPT = `보안 뉴스 사이트의 "오늘의 브리핑"을 씁니다. 독자는 보안관제(SOC) 직무를 준비하는 학습자이고, 아침에 3분 안에 읽습니다.
 
-입력은 지난 하루 남짓 동안의 토픽 후보이고, 오늘의 순위(rank) 순입니다. 순위에는 사건의 성격, 일본 관련, 악용 여부, 브리핑에서 아직 전하지 않은 보도의 매체 수(newSources), 처음 나온 뒤 지난 날수(daysSinceFirst)가 이미 들어 있습니다. 이 중 오늘 꼭 알아야 할 3~5개를 고릅니다.
+입력은 지난 하루 남짓 동안의 토픽 후보이고, 오늘의 순위(rank) 순입니다. 순위에는 사건의 성격, 일본 관련, 악용 여부, 브리핑에서 아직 전하지 않은 보도의 매체 수(newSources), 유출된 인원·건수, 처음 나온 뒤 지난 날수(daysSinceFirst)가 이미 들어 있습니다. 이 중 오늘 꼭 알아야 할 3~5개를 고릅니다.
 - 위에서부터 고르고, 아래 이유가 있을 때만 건너뜁니다.
 - 비슷한 토픽이 여러 개면 순위가 높은 하나만 고릅니다.
-- 순위는 피해 규모를 모릅니다. 공격이 아닌 실수로 생긴 작은 유출(기기 분실, 잘못 보낸 메일, 공개 문서의 가림 처리 누락)과 피해가 작은 사고는 건너뛰고, 피해가 크거나 널리 쓰이는 제품·서비스가 걸린 토픽을 고릅니다.
-- 여러 사건을 모은 정기 보고서와 단순한 제품 출시 소식은 건너뜁니다.
+- 순위는 유출 건수 말고는 피해의 크기를 모릅니다. 공격이 아닌 실수로 생긴 작은 유출(기기 분실, 잘못 보낸 메일, 공개 문서의 가림 처리 누락)과 피해가 작은 사고는 건너뛰고, 피해가 크거나 널리 쓰이는 제품·서비스가 걸린 토픽을 고릅니다.
+- 여러 사건을 모은 정기 보고서, 단순한 제품 출시, 지난 사고의 합의·배상 소식은 건너뜁니다.
 - 다른 후보가 충분하면, 한 가지 종류(예: 일본 기업의 개인정보 유출)로만 채우지 않습니다.
 - daysSinceFirst가 2 이상이면 이어지는 사건입니다. newArticles(오늘 새로 들어온 기사 제목)를 보고 이번에 새로 나온 내용을 중심으로 씁니다.
 
@@ -108,6 +109,8 @@ const HALF_LIFE_DAYS = 3;
 const MAX_SOURCES = 5;
 /** 아직 싣지 않은 토픽은 이 기간의 매체를 모아 센다 */
 const UNSEEN_DAYS = 3;
+/** 유출 규모 점수: 10만 건을 0으로, 자릿수가 하나 달라질 때마다 이만큼, ±2자리까지 */
+const SCALE_POINTS = 6;
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
@@ -122,7 +125,26 @@ export interface Ranked {
 }
 
 /**
- * 오늘의 브리핑 순위: 사건의 무게 × 0.5^(처음 나온 뒤 날수 / 3) + 12 × 아직 전하지 않은 보도의 매체 수(최대 5).
+ * 유출 규모 점수. 기사마다 적힌 가장 큰 인원·건수의 가운뎃값으로 정한다 (한 기사가 다른 사건의 수를 언급해도 흔들리지 않게).
+ *
+ * 로그로 매기는 방식은 Breach Level Index(log10(건수 × 정보 종류 × 원인 × 악용))에서 가져왔다. 바닥(1천 건, -12점)은
+ * 일본 개인정보보호위원회에 보고해야 하는 1,000명 기준과 같은 자리다. 75일치에서 첫 기사에 100만 건 이상이 적힌 일본 사건은
+ * 28%가 매체 4곳 이상으로 번졌고, 1천 건 미만은 하나도 없었다. 규모를 모르는 사건은 0점이라 불리해지지 않는다.
+ */
+export function scalePoints(t: Topic, news: Map<string, NewsItem>): number {
+  if (t.nature !== "사건" || !t.attackTypes.includes("정보유출")) return 0;
+  const counts = t.articleIds
+    .map((id) => news.get(id))
+    .map((n) => (n ? affectedCount([n.titleKo, ...n.summaryKo]) : null))
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => a - b);
+  if (!counts.length) return 0;
+  const digits = Math.log10(counts[counts.length >> 1]) - 5;
+  return SCALE_POINTS * Math.max(-2, Math.min(2, digits));
+}
+
+/**
+ * 오늘의 브리핑 순위: (사건의 무게 + 유출 규모) × 0.5^(처음 나온 뒤 날수 / 3) + 12 × 아직 전하지 않은 보도의 매체 수(최대 5).
  *
  * 토픽의 importance를 그대로 쓰지 않는 이유: 그 값은 지금까지 다룬 매체를 모두 세므로, 몇 주 된 큰 사건에 후속 기사가
  * 한 건만 붙어도 오늘 터진 사건보다 위에 왔다 (75일치를 재현하니 항목의 41%가 일주일 넘은 사건이었다).
@@ -173,7 +195,7 @@ export function rankForBriefing(
     // KEV에 새로 올랐다면 그것이 오늘의 소식이므로, 그 점수만은 옅어지지 않게 한다
     const kev = kevAfter(t, since) ? KEV_POINTS : 0;
     const score =
-      (topicWeight(t, vulns) - kev) * 0.5 ** (ageDays / HALF_LIFE_DAYS) +
+      (topicWeight(t, vulns) + scalePoints(t, news) - kev) * 0.5 ** (ageDays / HALF_LIFE_DAYS) +
       kev +
       SOURCE_POINTS * Math.min(newSources, MAX_SOURCES);
     return { topic: t, score, fresh, newSources, ageDays };

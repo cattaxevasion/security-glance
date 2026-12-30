@@ -15,7 +15,7 @@ function world() {
   const topics: Topic[] = [];
   const add = (id: string, articles: [string, number][], over: Partial<Topic> = {}) => {
     const items = articles.map(([sourceName, h], i) => {
-      const n = { id: `${id}-${i}`, sourceName, publishedAt: ago(h), collectedAt: ago(h), titleKo: id } as unknown as NewsItem;
+      const n = { id: `${id}-${i}`, sourceName, publishedAt: ago(h), collectedAt: ago(h), titleKo: id, summaryKo: [] } as unknown as NewsItem;
       news.set(n.id, n);
       return n;
     });
@@ -73,6 +73,15 @@ test("브리핑 순위: 며칠에 걸쳐 한두 곳씩 다룬 사건은 안 실�
   assert.deepEqual(n([briefed()]), { "천천히 퍼짐": 3, 멈춤: 0 });
   // 이미 실었으면 그 뒤의 보도만
   assert.equal(n([briefed(), { date: "2026-12-19", generatedAt: ago(48), items: [{ topicId: "천천히 퍼짐" }] }])["천천히 퍼짐"], 2);
+});
+
+test("브리핑 순위: 유출 규모가 클수록 위, 규모를 모르면 가운데", () => {
+  const w = world();
+  const leak = { attackTypes: ["정보유출" as const] };
+  w.add("362건 유출", [["A", 5]], leak);
+  w.add("규모를 모르는 유출", [["A", 5]], leak);
+  w.add("1,118만 건 유출", [["A", 5]], leak);
+  assert.deepEqual(w.ids(), ["1,118만 건 유출", "규모를 모르는 유출", "362건 유출"]);
 });
 
 test("브리핑 순위: KEV에 새로 오른 취약점은 점수가 옅어지지 않는다", () => {

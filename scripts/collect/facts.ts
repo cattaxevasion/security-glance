@@ -35,6 +35,25 @@ export function bigNumbers(text: string): number[] {
   return out.filter((v) => v >= 1000);
 }
 
+/**
+ * 한국어 문장에 나온 피해 인원·건수 가운데 가장 큰 값 (2,757만 건 · 1억 2천만 명 · 16,215명분). 없으면 null.
+ * 100 미만은 체포된 사람이나 취약점 수일 때가 많아 세지 않는다.
+ */
+export function affectedCount(texts: string[]): number | null {
+  let max = 0;
+  for (const text of texts) {
+    const s = text.normalize("NFKC").replace(/(\d),(?=\d{3})/g, "$1");
+    for (const [, n] of s.matchAll(/((?:\d+(?:\.\d+)?\s*[백천만억]*\s*)+)여?\s*(?:명|건|개?\s*계정)/g)) {
+      let total = 0;
+      // 1억 2천만: 억·만이 붙은 덩어리마다 값을 구해 더한다
+      for (const [, a, units] of n.matchAll(/(\d+(?:\.\d+)?)\s*([백천만억]*)/g))
+        total += [...units].reduce((v, u) => v * UNIT[u], Number(a));
+      max = Math.max(max, total);
+    }
+  }
+  return max >= 100 ? max : null;
+}
+
 /** '약 23만'과 '229,026'처럼 어림한 정도의 차이는 같은 수로 본다 */
 const near = (v: number, xs: number[]) => xs.some((w) => Math.abs(v - w) / Math.max(v, w) <= 0.08);
 
