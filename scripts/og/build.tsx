@@ -23,10 +23,10 @@ const CACHE = ".og-cache";
 const MAX_DRAW = Number(process.env.OG_MAX_DRAW ?? 150);
 const FONTS = "node_modules/@fontsource";
 /**
- * 화면과 같은 글꼴 (한국어·영어 SUIT, 일본어 Noto Sans JP). 앞에서부터 글자가 있는 글꼴로 그린다.
- * 둘에 없는 기호(물결표·별표 같은 것)는 맨 뒤의 Pretendard가 받는다. satori는 woff2를 읽지 못해 woff를 쓴다.
+ * 화면과 같은 글꼴 (영문 Instrument Sans, 한글 Asta Sans, 일본어 Murecho + 빠진 한자는 Noto Sans JP). 앞에서부터 글자가 있는 글꼴로 그린다.
+ * 여기 없는 기호(물결표·별표 같은 것)는 맨 뒤의 Pretendard가 받는다. satori는 woff2를 읽지 못해 woff를 쓴다.
  */
-const SANS = { ko: "S, NL, NX, N, F", ja: "NL, NX, N, S, F", en: "S, NL, NX, N, F" };
+const SANS = { ko: "I, IX, A, M, N, F", ja: "I, IX, M, N, A, F", en: "I, IX, A, M, N, F" };
 /** 그림 배율과 바닥 띠 높이 */
 const ART_SCALE = 1.02;
 const FLOOR = Math.round(SCENE.floor * ART_SCALE);
@@ -100,7 +100,7 @@ function Icon({ nature, size }: { nature: Topic["nature"]; size: number }) {
 
 // ── 제목 줄 나누기 ──
 // satori는 한국어를 숫자와 한글 사이(1,118|만)에서 끊고, 일본어는 줄바꿈 허용 문자를 무시해서 직접 줄을 나눈다.
-// 글자 폭은 SUIT 600을 잰 평균으로 어림잡고, 넘칠 때를 대비해 3% 여유를 둔다.
+// 글자 폭은 Instrument Sans·Asta Sans 600을 잰 평균으로 어림잡고, 넘칠 때를 대비해 3% 여유를 둔다.
 const HIRAGANA = new RegExp(`^[${String.fromCharCode(0x3041)}-${String.fromCharCode(0x309f)}]+$`);
 const CLOSING = new RegExp(`^[${String.fromCharCode(0x3001, 0x3002, 0x30fb, 0x300d, 0x300f, 0xff09)}),.]+$`);
 const jaWords = new Intl.Segmenter("ja", { granularity: "word" });
@@ -109,9 +109,9 @@ const TITLE_WIDTH = 1060 * 0.97;
 
 /** 글자 하나의 폭 (em) */
 function charWidth(ch: string): number {
-  if (/\p{Script=Hangul}/u.test(ch)) return 0.88;
+  if (/\p{Script=Hangul}/u.test(ch)) return 0.86;
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(ch) || ch.charCodeAt(0) >= 0x2014) return 1;
-  if (ch === " ") return 0.24;
+  if (ch === " ") return 0.2;
   if (/[A-Z]/.test(ch)) return 0.7;
   if (/[0-9]/.test(ch)) return 0.6;
   if (/[a-z]/.test(ch)) return 0.53;
@@ -167,6 +167,10 @@ export function layoutTitle(lang: Lang, title: string): { size: number; lines: s
   lines[2] = last.trimEnd() + ELLIPSIS;
   return { size, lines };
 }
+
+/** 붙여 쓴 가운뎃점 양옆에 얇은 공백을 넣는다. Instrument Sans의 점이 좁아 "일본·국제"가 붙은 글자처럼 보인다 (화면은 fonts.css가 맡는다) */
+const THIN = String.fromCharCode(0x2009);
+const spaceDots = (s: string) => s.replace(/(?<=\S)·(?=\S)/g, `${THIN}·${THIN}`);
 
 /** 틀: 위에 상단 띠, 가운데 내용, 아래에 주소와 바닥 띠. 그림은 오른쪽 아래 바닥 위에 선다 */
 function Frame(p: { lang: Lang; right?: string; floor: string; picture: ReturnType<typeof art>; children: ReactNode }) {
@@ -252,7 +256,7 @@ function Card({ x }: { x: OgText }) {
               textOverflow: "ellipsis",
             }}
           >
-            {line}
+            {spaceDots(line)}
           </div>
         ))}
       </div>
@@ -265,7 +269,7 @@ function SiteCard() {
   return (
     <Frame lang="ko" floor={THEME.header} picture={art(<CoverObjects />, 40)}>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 70px" }}>
-        <div style={{ display: "flex", fontSize: 62, lineHeight: 1.3, fontWeight: 700 }}>{STRINGS.ko.siteTagline}</div>
+        <div style={{ display: "flex", fontSize: 62, lineHeight: 1.3, fontWeight: 700 }}>{spaceDots(STRINGS.ko.siteTagline)}</div>
         <div style={{ display: "flex", marginTop: 26, fontSize: 34, color: MUTED, fontFamily: SANS.ja }}>
           {STRINGS.ja.siteTagline}
         </div>
@@ -277,26 +281,21 @@ function SiteCard() {
 
 async function main() {
   const started = Date.now();
-  // 굵은 글자는 화면의 제목과 같은 굵기로: SUIT 600, Noto 500 (700이라고 이름만 붙인다)
-  const suit = async (weight: 400 | 700, file: string) => ({
-    name: "S",
-    weight,
-    data: await readFile(`node_modules/@sun-typeface/suit/fonts/static/otf/SUIT-${file}.otf`),
-  });
-  const noto = async (name: string, subset: string) =>
+  // 굵은 글자는 화면의 제목처럼 가볍게 (700이라고 이름만 붙인다). Noto는 Murecho 500과 진하기가 같은 600을 쓴다
+  const font = async (name: string, pkg: string, subset: string, bold: 500 | 600) =>
     Promise.all(
       ([400, 700] as const).map(async (weight) => ({
         name,
         weight,
-        data: await readFile(join(FONTS, "noto-sans-jp/files", `noto-sans-jp-${subset}-${weight === 700 ? 500 : 400}-normal.woff`)),
+        data: await readFile(join(FONTS, pkg, "files", `${pkg}-${subset}-${weight === 700 ? bold : 400}-normal.woff`)),
       })),
     );
   const fonts = [
-    await suit(400, "Regular"),
-    await suit(700, "SemiBold"),
-    ...(await noto("NL", "latin")),
-    ...(await noto("NX", "latin-ext")),
-    ...(await noto("N", "japanese")),
+    ...(await font("I", "instrument-sans", "latin", 600)),
+    ...(await font("IX", "instrument-sans", "latin-ext", 600)),
+    ...(await font("A", "asta-sans", "korean", 600)),
+    ...(await font("M", "murecho", "japanese", 500)),
+    ...(await font("N", "noto-sans-jp", "japanese", 600)),
     {
       name: "F",
       weight: 700 as const,

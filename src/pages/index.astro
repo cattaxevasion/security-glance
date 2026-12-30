@@ -1,7 +1,6 @@
 ---
 import App from "../components/App";
 import { THEME } from "../components/palette";
-import suit from "@sun-typeface/suit/fonts/variable/woff2/SUIT-Variable.woff2?url";
 import { OG_SITE } from "../share/og";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 // 링크 미리보기(카카오톡·LINE·Slack 등)는 절대 주소가 필요하다. SITE가 없으면(로컬) 상대 주소로 둔다.
@@ -34,7 +33,7 @@ const description =
       첫 화면 데이터를 앱 코드(JS·CSS)를 다 받기 전에 미리 받기 시작한다. 앱이 같은 파일을 부르면 이 요청을 그대로 쓴다 (App.tsx load).
       언어는 App과 같은 순서로 정한다: 주소의 lang → 저장한 언어(sg-lang) → 브라우저 언어(일본어·한국어, 그 밖은 영어)
     -->
-    <script is:inline define:vars={{ base, suit }}>
+    <script is:inline define:vars={{ base }}>
       try {
         var pick = function (x) { return x === "ko" || x === "ja" || x === "en" ? x : null; };
         var saved = null;
@@ -51,16 +50,6 @@ const description =
             .catch(function () { return null; });
         });
         window.__sgPrefetch = pre;
-        // 한국어 글꼴은 파일 하나(625KB)라 늦게 받으면 글자가 한꺼번에 바뀐다. 앱 코드를 기다리지 않고 먼저 받는다
-        if (lang === "ko") {
-          var font = document.createElement("link");
-          font.rel = "preload";
-          font.as = "font";
-          font.type = "font/woff2";
-          font.crossOrigin = "anonymous";
-          font.href = suit;
-          document.head.appendChild(font);
-        }
       } catch (e) {}
     </script>
     <style is:global>

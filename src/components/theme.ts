@@ -34,9 +34,10 @@ export function makeTheme(lang: Lang): Theme {
     // 고정폭 글꼴은 쓰지 않는다. 숫자 자리 맞춤은 각 칸의 tabular-nums가 한다
     fontFamilyMonospace: fontFamilyBase,
     fontFamilyNumeric: fontFamilyBase,
-    // 굵기: Fluent 기본(600·700)은 한글과 한자가 뭉쳐 두꺼워 보여서 한 단계씩 낮춘다. 한자는 획이 많아 500으로도 제목이 충분히 구분되므로 일본어는 500까지만
-    fontWeightSemibold: 500,
-    fontWeightBold: lang === "ja" ? 500 : 600,
+    // 굵기: Fluent 기본(600·700)은 한글과 한자가 뭉쳐 두꺼워 보여서 낮춘다.
+    // 일본어 450은 Murecho에 없는 한자를 채우는 Noto Sans JP 500과 진하기가 같은 값이다 (500이면 脆만 옅어 보인다)
+    fontWeightSemibold: lang === "ja" ? 450 : 500,
+    fontWeightBold: lang === "ja" ? 450 : 600,
     // 글자: Fluent 기본(본문 14px)보다 한 단계 크게
     fontSizeBase100: "13px",
     fontSizeBase200: "15px",

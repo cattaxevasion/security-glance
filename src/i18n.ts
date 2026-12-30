@@ -741,13 +741,13 @@ export function tagLabel(lang: Lang, value: string): string {
 
 export const LOCALE: Record<Lang, string> = { ko: "ko-KR", ja: "ja-JP", en: "en-US" };
 
-// 한국어는 SUIT, 일본어는 Noto Sans JP(섞인 영문도 같은 글꼴이라 굵기와 숫자 폭이 맞는다), 영어는 SUIT의 로마자만 뽑은 Glance Latin.
-// Figtree는 SUIT에 없는 é·ō 같은 글자를 받는다. 한국어 화면에는 일본어 원문이 괄호로 섞이므로 Noto를 대체 글꼴로 둔다.
-// 일본어·영어 화면에는 한글이 언어 메뉴에만 나오므로, 큰 SUIT 파일 대신 기기의 글꼴로 그린다.
+// 영문·숫자는 Instrument Sans, 한글은 Asta Sans, 일본어는 Murecho가 맡는다 (필요한 글자 조각만 내려받는다).
+// Murecho에는 脆(脆弱性) 같은 한자가 없으므로 그 뒤에 반드시 Noto Sans JP를 둔다.
+// Glance Dot은 가운뎃점 하나만 맡는다 (fonts.css). 한국어 화면에도 일본어 원문이 괄호로 섞이므로 서로를 대체 글꼴로 둔다.
 export const FONT_STACK: Record<Lang, string> = {
-  en: `"Glance Latin", "Figtree Variable", "Noto Sans JP", "Segoe UI", -apple-system, system-ui, sans-serif`,
-  ko: `"SUIT Variable", "Figtree Variable", "Noto Sans JP", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`,
-  ja: `"Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif`,
+  en: `"Glance Dot", "Instrument Sans Variable", "Asta Sans Variable", "Murecho Variable", "Noto Sans JP", "Segoe UI", -apple-system, system-ui, sans-serif`,
+  ko: `"Glance Dot", "Instrument Sans Variable", "Asta Sans Variable", "Murecho Variable", "Noto Sans JP", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`,
+  ja: `"Glance Dot", "Instrument Sans Variable", "Murecho Variable", "Noto Sans JP", "Asta Sans Variable", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif`,
 };
 
 export function detectLang(): Lang {

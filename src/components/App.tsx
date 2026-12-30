@@ -17,11 +17,14 @@ import {
 } from "@fluentui/react-components";
 import { CheckmarkCircleFilled } from "@fluentui/react-icons";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-// 글꼴은 획이 가는 것으로, 굵기는 본문 400과 제목용 500~600만 쓴다 (theme.ts)
+// 영문·숫자 Instrument Sans, 한글 Asta Sans, 일본어 Murecho. 굵기를 잘게 정하려고 가변 글꼴을 쓴다 (theme.ts)
 import "../fonts.css";
+import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/asta-sans";
+import "@fontsource-variable/murecho";
+// Murecho에는 脆(脆弱性)·諜·罠 같은 한자가 없어서 그 글자만 Noto Sans JP로 채운다
 import "@fontsource/noto-sans-jp/400.css";
 import "@fontsource/noto-sans-jp/500.css";
-import "@fontsource-variable/figtree";
 import type { Region } from "../../shared/taxonomy";
 import { joinTopics, topicFile, type TopicCore, type TopicPart, type TopicTexts } from "../../shared/topic-files";
 import type { ArticleRef, Briefing, CveEntry, Meta, VulnData } from "../../shared/types";

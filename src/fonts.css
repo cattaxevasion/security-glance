@@ -1,18 +1,9 @@
-/* 화면 글꼴. 어느 언어가 어떤 글꼴을 쓰는지는 i18n.ts의 FONT_STACK에서 정한다.
-   Noto Sans JP(일본어)와 Figtree(SUIT에 없는 é·ō 같은 글자)는 App.tsx가 패키지의 CSS를 그대로 부른다. */
-
-/* 한국어. 라이선스(OFL)가 SUIT라는 이름을 예약해 두어서, 파일을 조각내지 않고 원본을 그대로 쓴다 */
+/* 가운뎃점(·)만 Murecho로 그린다. Instrument Sans의 가운뎃점은 폭이 좁아 "NG·MF", "일본·국제"가 붙은 글자처럼 보인다.
+   i18n.ts의 FONT_STACK에서 맨 앞에 둔다. 나머지 글꼴은 App.tsx가 패키지의 CSS를 그대로 부른다. */
 @font-face {
-  font-family: "SUIT Variable";
+  font-family: "Glance Dot";
   font-weight: 100 900;
   font-display: swap;
-  src: url("@sun-typeface/suit/fonts/variable/woff2/SUIT-Variable.woff2") format("woff2");
-}
-
-/* 영어. SUIT에서 로마자·숫자·기호만 뽑은 26KB짜리 (원본은 625KB). 고친 판이라 이름을 바꿨다 (OFL-glance-latin.txt) */
-@font-face {
-  font-family: "Glance Latin";
-  font-weight: 100 900;
-  font-display: swap;
-  src: url("./assets/fonts/glance-latin.woff2") format("woff2");
+  src: url("@fontsource-variable/murecho/files/murecho-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+00B7;
 }

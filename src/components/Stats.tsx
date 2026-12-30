@@ -58,7 +58,6 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeHero700,
     lineHeight: tokens.lineHeightHero700,
     fontWeight: tokens.fontWeightBold,
-    fontVariantNumeric: "tabular-nums",
   },
   text: {
     maxWidth: "100%",
@@ -97,7 +96,6 @@ const useStyles = makeStyles({
     fontSize: "40px",
     lineHeight: "46px",
     fontWeight: tokens.fontWeightBold,
-    fontVariantNumeric: "tabular-nums",
     color: tokens.colorNeutralForeground1Hover,
   },
   bars: {
