@@ -1,9 +1,12 @@
 ---
 import App from "../components/App";
+import { DEFAULT_THEME, THEME_KEY, THEMES } from "../components/palette";
 import { OG_SITE } from "../share/og";
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 // 링크 미리보기(카카오톡·LINE·Slack 등)는 절대 주소가 필요하다. SITE가 없으면(로컬) 상대 주소로 둔다.
 const site = Astro.site ? new URL(base, Astro.site).href : base;
+// 테마별 상단 띠 색 (아래 인라인 스크립트가 쓴다)
+const headers = Object.fromEntries(Object.entries(THEMES).map(([id, c]) => [id, c.header]));
 const description =
   "Japan & international security news, summarized by AI. 日本・国際のセキュリティニュースを AI 要約でまとめた個人ダッシュボード";
 ---
@@ -23,9 +26,15 @@ const description =
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="color-scheme" content="dark" />
-    <!-- Safari 상단·하단 바 색: 사이트 상단 바(검정)와 맞춰 이어 보이게 -->
-    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="color-scheme" content="light" />
+    <!-- Safari 상단·하단 바 색: 사이트 상단 띠와 맞춰 이어 보이게. 고른 테마가 있으면 앱이 뜨기 전에 그 색으로 바꾼다 -->
+    <meta name="theme-color" content={THEMES[DEFAULT_THEME].header} />
+    <script is:inline define:vars={{ headers, themeKey: THEME_KEY }}>
+      try {
+        var header = headers[localStorage.getItem(themeKey)];
+        if (header) document.querySelector('meta[name="theme-color"]').setAttribute("content", header);
+      } catch (e) {}
+    </script>
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <title>Security Glance</title>
     <!--
@@ -53,8 +62,8 @@ const description =
     </script>
     <style is:global>
       :root {
-        --page-bg: #050505;
-        --page-fg: #00ff41;
+        --page-bg: #ffffff;
+        --page-fg: #16191a;
       }
       html,
       body {
@@ -106,7 +115,7 @@ const description =
         display: grid;
         place-items: center;
         color: var(--page-fg);
-        font: 14px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font: 700 20px system-ui, sans-serif;
       }
     </style>
   </head>

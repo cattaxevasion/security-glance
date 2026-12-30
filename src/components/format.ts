@@ -58,3 +58,8 @@ export function dayStart(daysAgo: number): Date {
   d.setDate(d.getDate() - daysAgo);
   return d;
 }
+
+/** 오늘 0시 기준 남은 날 수 (음수면 지남) */
+export function daysLeft(date: string): number {
+  return Math.round((new Date(`${date}T00:00:00`).getTime() - dayStart(0).getTime()) / 86400_000);
+}

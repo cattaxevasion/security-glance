@@ -36,10 +36,11 @@ import type { ArticleRef, CveEntry, KevEntry, Topic, VulnData } from "../../shar
 import { REGION_LABELS, STRINGS, tagLabel, type Lang } from "../i18n";
 import { fullDateTime, pct, relativeTime, shortDate } from "./format";
 import { EpssMark, NATURE_ICON, NatureMark } from "./marks";
-import { ACCENT, VIOLET, WARN, natureGradient } from "./palette";
+import { ALERT, ALERT_SOFT, VIOLET, WARN, mesh, natureColors } from "./palette";
 import { useMotion } from "./motion";
 import { namesOf, safeUrl, sourceLabel, summaryOf, titleOf, vulnTypeOf } from "./text";
 import { shareUrl } from "./share";
+import { HEADER_HEIGHT, sg } from "./theme";
 import { PRIORITY_THRESHOLD } from "./TopicsPage";
 import { nb } from "./NoBreak";
 
@@ -50,17 +51,14 @@ const PANEL_TITLE_ID = "sg-panel-title";
 
 const useStyles = makeStyles({
   surface: { boxShadow: tokens.shadow64 },
-  // 넓은 화면: 상단 바(48px) 아래부터 열어서 언어 전환·수집 상태 버튼을 가리지 않는다
-  belowHeader: { top: "48px", height: "calc(100% - 48px)", maxHeight: "calc(100% - 48px)" },
-  // 머리: 토픽 성격 색(KEV는 사건 색, CVE는 취약점 공지 색) 그라데이션 위에 흰 글자 (브리핑 카드 머리띠와 같은 문법)
+  // 넓은 화면: 상단 띠 아래부터 열어서 설정·수집 상태 버튼을 가리지 않는다
+  belowHeader: { top: HEADER_HEIGHT, height: `calc(100% - ${HEADER_HEIGHT})`, maxHeight: `calc(100% - ${HEADER_HEIGHT})` },
+  // 머리: 토픽 성격 색(KEV는 사건 색, CVE는 취약점 공지 색) 번짐 위에 검은 글자 (브리핑 스토리 카드와 같은 배경)
   band: {
-    color: "#fff",
     paddingBottom: "12px",
-    "& .fui-Button": { color: "#fff" },
-    "& .fui-Button:hover": { color: "#fff", backgroundColor: "rgba(255,255,255,0.14)" },
-    "& .fui-Button:hover:active": { color: "#fff", backgroundColor: "rgba(255,255,255,0.22)" },
-    "& .fui-Button:disabled": { color: "rgba(255,255,255,0.4)", backgroundColor: "transparent" },
-    "& .fui-Button .fui-Button__icon": { color: "inherit" },
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
+    "& .fui-Button:hover": { backgroundColor: "rgba(255,255,255,0.6)" },
+    "& .fui-Button:hover:active": { backgroundColor: "rgba(255,255,255,0.8)" },
     // 휴대폰: 아이콘을 버튼 줄로 올리고 대표 출처 버튼 줄은 빼서(아래 버튼과 같음) 머리가 화면 절반을 차지하지 않게
     "@media (max-width: 640px)": { paddingTop: "10px", paddingBottom: "14px" },
   },
@@ -99,8 +97,7 @@ const useStyles = makeStyles({
     alignItems: "center",
     height: "28px",
     flexShrink: 0,
-    fontSize: "24px",
-    color: "rgba(255,255,255,0.85)",
+    fontSize: "26px",
     "@media (max-width: 640px)": { display: "none" },
   },
   headText: { display: "flex", flexDirection: "column", gap: "8px", minWidth: 0 },
@@ -108,35 +105,37 @@ const useStyles = makeStyles({
     // h2의 브라우저 기본 위아래 여백을 지워 아이콘과 첫 줄을 맞춘다
     margin: 0,
     overflowWrap: "anywhere",
-    lineHeight: "28px",
-    "@media (max-width: 640px)": { fontSize: tokens.fontSizeBase500, lineHeight: "26px" },
+    fontSize: "23px",
+    lineHeight: "32px",
+    fontWeight: tokens.fontWeightBold,
+    "@media (max-width: 640px)": { fontSize: "21px", lineHeight: "30px" },
   },
   metaRow: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
     gap: "4px 14px",
-    color: "rgba(255,255,255,0.85)",
   },
   priority: {
     display: "inline-flex",
     alignItems: "center",
-    height: "18px",
-    padding: "0 6px",
-    borderRadius: tokens.borderRadiusSmall,
-    backgroundColor: "rgba(255,255,255,0.22)",
-    color: "#fff",
+    height: "24px",
+    padding: "0 8px",
+    border: `1px solid ${ALERT}`,
+    boxSizing: "border-box",
+    backgroundColor: ALERT_SOFT,
+    color: ALERT,
     fontWeight: tokens.fontWeightSemibold,
   },
   actions: {
     marginTop: "12px",
     marginLeft: "-8px",
     paddingTop: "6px",
-    borderTop: "1px solid rgba(255,255,255,0.2)",
+    borderTop: "1px solid rgba(22,25,26,0.18)",
     "@media (max-width: 640px)": { display: "none" },
   },
   body: { display: "flex", flexDirection: "column", paddingBottom: "16px", overscrollBehavior: "contain" },
-  section: { padding: "18px 0", borderTop: `1px solid ${tokens.colorNeutralStroke2}` },
+  section: { padding: "18px 0", borderTop: `1px solid ${tokens.colorNeutralStroke2}`, ":first-child": { borderTop: "none" } },
   sectionTitle: { display: "block", margin: "0 0 12px" },
   summary: {
     margin: 0,
@@ -144,8 +143,8 @@ const useStyles = makeStyles({
     display: "flex",
     flexDirection: "column",
     gap: "10px",
-    fontSize: "15px",
-    lineHeight: "26px",
+    fontSize: "17px",
+    lineHeight: "29px",
     color: tokens.colorNeutralForeground1,
     overflowWrap: "anywhere",
   },
@@ -153,20 +152,19 @@ const useStyles = makeStyles({
   field: { display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 },
   full: { gridColumn: "1 / -1" },
   label: { color: tokens.colorNeutralForeground3 },
-  value: { lineHeight: "22px", overflowWrap: "anywhere" },
+  value: { lineHeight: "26px", overflowWrap: "anywhere" },
   tags: { display: "flex", flexWrap: "wrap", gap: "6px" },
-  technique: { fontFamily: tokens.fontFamilyMonospace, fontWeight: tokens.fontWeightSemibold, marginRight: "6px" },
+  technique: { fontWeight: tokens.fontWeightSemibold, marginRight: "6px" },
   // ATT&CK 기법 칩: 누르면 MITRE 페이지로 간다
   techChip: {
     display: "inline-flex",
     alignItems: "center",
-    minHeight: "24px",
-    padding: "2px 8px",
-    borderRadius: tokens.borderRadiusMedium,
+    minHeight: "28px",
+    padding: "2px 10px",
     backgroundColor: tokens.colorBrandBackground2,
     color: tokens.colorBrandForeground2,
     fontSize: tokens.fontSizeBase200,
-    lineHeight: "18px",
+    lineHeight: "22px",
     textDecorationLine: "none",
     ":hover": { backgroundColor: tokens.colorBrandBackground2Hover, textDecorationLine: "underline" },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}` },
@@ -206,7 +204,7 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeBase200,
   },
   tlKind: { fontWeight: tokens.fontWeightSemibold },
-  tlTitle: { display: "block", marginTop: "2px", lineHeight: "22px" },
+  tlTitle: { display: "block", marginTop: "2px", lineHeight: "26px" },
   cveRow: {
     display: "flex",
     alignItems: "center",
@@ -215,7 +213,7 @@ const useStyles = makeStyles({
     padding: "6px 0",
     borderBottom: `1px solid ${tokens.colorNeutralStroke3}`,
   },
-  mono: { fontFamily: tokens.fontFamilyMonospace },
+  cveId: { fontVariantNumeric: "tabular-nums" },
   notice: {
     display: "flex",
     gap: "6px",
@@ -231,7 +229,7 @@ const useStyles = makeStyles({
 const KIND_COLOR: Record<string, string> = {
   vendor: VIOLET,
   cert: WARN,
-  news: ACCENT,
+  news: tokens.colorBrandForeground1,
 };
 
 type Styles = ReturnType<typeof useStyles>;
@@ -316,7 +314,7 @@ export function DetailPanel(p: Props) {
 
   const inner = content && (
     <>
-      <DrawerHeader className={s.band} style={{ backgroundImage: content.band }}>
+      <DrawerHeader className={s.band} style={{ background: content.band }}>
         <div className={s.topBar}>
           <span className={s.barIcon} aria-hidden>
             {content.icon}
@@ -525,7 +523,7 @@ function topicContent(topic: Topic, p: Props, s: Styles, clip: { copied: boolean
                 {topic.entities.cves.map((cve) => (
                   <div key={cve} className={s.cveRow}>
                     <Link
-                      className={s.mono}
+                      className={s.cveId}
                       onClick={() => {
                         const inKev = p.vulns?.kev.some((k) => k.cveID === cve);
                         const inCve = p.vulns?.cves.some((c) => c.id === cve);
@@ -597,7 +595,7 @@ function topicContent(topic: Topic, p: Props, s: Styles, clip: { copied: boolean
     </Button>
   ) : null;
 
-  return { head, body, footer, band: natureGradient(topic.nature, 115), icon: <Icon />, share: true };
+  return { head, body, footer, band: mesh(natureColors(topic.nature, sg.blend)), icon: <Icon />, share: true };
 }
 
 function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: Styles) {
@@ -615,7 +613,7 @@ function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: S
         {kev ? <ShieldErrorRegular /> : <BugRegular />}
       </span>
       <div className={s.headText}>
-        <Subtitle1 as="h2" id={PANEL_TITLE_ID} translate="no" className={mergeClasses(s.title, s.mono)}>
+        <Subtitle1 as="h2" id={PANEL_TITLE_ID} translate="no" className={mergeClasses(s.title, s.cveId)}>
           {id}
         </Subtitle1>
         {kev && (
@@ -706,7 +704,7 @@ function vulnContent(kind: "kev" | "cve", v: KevEntry | CveEntry, p: Props, s: S
     head,
     body,
     footer,
-    band: natureGradient(kev ? "사건" : "취약점 공지", 115),
+    band: mesh(natureColors(kev ? "사건" : "취약점 공지", sg.blend)),
     icon: kev ? <ShieldErrorRegular /> : <BugRegular />,
     share: false,
   };

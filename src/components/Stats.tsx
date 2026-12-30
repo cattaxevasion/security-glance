@@ -1,4 +1,4 @@
-// 요약 수치 줄 (인시던트·토픽·취약점 화면 공용): 대표 칸 하나(두 배 폭 + 배너 그라데이션 + 막대) + 색 숫자 칸들
+// 요약 수치 줄 (인시던트·토픽·취약점 화면 공용): 대표 칸 하나(두 배 폭 + 막대) + 숫자 칸들. 상자 대신 위쪽 선으로 나눈다
 import { Caption1, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { ChevronRightRegular } from "@fluentui/react-icons";
 import type { CSSProperties, ReactNode } from "react";
@@ -11,24 +11,12 @@ const useStyles = makeStyles({
   grid: {
     display: "grid",
     gridTemplateColumns: "repeat(var(--cols), minmax(0, 1fr))",
-    gap: "12px",
-    margin: "16px 0 8px",
+    gap: "20px 24px",
+    margin: "20px 0 12px",
     "@media (max-width: 1100px)": { gridTemplateColumns: "repeat(var(--cols-mid), minmax(0, 1fr))" },
-    // 휴대폰: 화면 폭 흰 띠 하나에 담고 칸은 박스 대신 가는 선으로 나눈다 (줄 첫 칸은 왼쪽 선 없음, 둘째 줄은 위 선)
     "@media (max-width: 640px)": {
       gridTemplateColumns: "repeat(var(--cols-sm), minmax(0, 1fr))",
-      gap: "6px 0",
-      margin: "16px -16px 8px",
-      padding: "12px 16px",
-      backgroundColor: tokens.colorNeutralBackground1,
-      "& > :nth-child(2)": { borderLeftWidth: 0, paddingLeft: "2px" },
-      '&[data-sm="2"] > :nth-child(4)': { borderLeftWidth: 0, paddingLeft: "2px" },
-      '&[data-sm="2"] > :nth-child(n+4)': {
-        borderTopWidth: "1px",
-        borderTopStyle: "solid",
-        borderTopColor: tokens.colorNeutralStroke2,
-        paddingTop: "10px",
-      },
+      gap: "14px 16px",
     },
   },
   tile: {
@@ -36,30 +24,20 @@ const useStyles = makeStyles({
     flexDirection: "column",
     alignItems: "flex-start",
     gap: "2px",
-    padding: "14px 16px",
+    padding: "10px 0 6px",
     minWidth: 0,
     font: "inherit",
     textAlign: "left",
     color: tokens.colorNeutralForeground1,
-    backgroundColor: tokens.colorNeutralBackground1,
-    borderRadius: tokens.borderRadiusXLarge,
-    boxShadow: tokens.shadow4,
-    "@media (max-width: 640px)": {
-      padding: "4px 12px",
-      backgroundColor: "transparent",
-      borderRadius: 0,
-      boxShadow: "none",
-      borderTopWidth: 0,
-      borderRightWidth: 0,
-      borderBottomWidth: 0,
-      borderLeft: `1px solid ${tokens.colorNeutralStroke2}`,
-    },
+    background: "none",
+    // 버튼일 때 브라우저 기본 테두리가 남지 않게 네 변을 모두 정한다
+    borderTop: `3px solid ${tokens.colorBrandStroke2}`,
+    borderRight: "none",
+    borderBottom: "none",
+    borderLeft: "none",
   },
   clickable: {
     cursor: "pointer",
-    // 버튼 기본 테두리만 지운다. 칸 테두리는 shadow4(1px 선)가 이미 그리므로 여기서 또 그으면 두 겹이 된다
-    // (휴대폰은 tile의 왼쪽 구분선만 남긴다)
-    "@media (min-width: 641px)": { borderTopWidth: 0, borderRightWidth: 0, borderBottomWidth: 0, borderLeftWidth: 0 },
     ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "1px" },
   },
@@ -68,7 +46,7 @@ const useStyles = makeStyles({
     alignItems: "center",
     gap: "4px",
     width: "100%",
-    color: tokens.colorNeutralForeground3,
+    color: tokens.colorNeutralForeground2,
     "@media (max-width: 640px)": { alignItems: "flex-start" },
   },
   chevron: {
@@ -80,7 +58,6 @@ const useStyles = makeStyles({
     fontSize: tokens.fontSizeHero700,
     lineHeight: tokens.lineHeightHero700,
     fontWeight: tokens.fontWeightBold,
-    fontFamily: tokens.fontFamilyMonospace,
     fontVariantNumeric: "tabular-nums",
   },
   text: {
@@ -101,18 +78,16 @@ const useStyles = makeStyles({
     alignItems: "end",
     gap: "16px",
     padding: "14px 18px",
-    border: `1px solid ${tokens.colorBrandStroke2}`,
-    borderRadius: tokens.borderRadiusXLarge,
+    border: "none",
     color: tokens.colorNeutralForeground1,
-    backgroundColor: tokens.colorNeutralBackground1,
+    backgroundColor: tokens.colorNeutralBackground2,
     font: "inherit",
     textAlign: "left",
     "@media (max-width: 1100px)": { gridColumn: "1 / -1" },
-    "@media (max-width: 640px)": { marginBottom: "6px" },
   },
   heroClickable: {
     cursor: "pointer",
-    ":hover": { backgroundColor: tokens.colorNeutralBackground1Hover },
+    ":hover": { backgroundColor: tokens.colorNeutralBackground2Hover },
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "1px" },
   },
   heroText: { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 },
@@ -122,7 +97,6 @@ const useStyles = makeStyles({
     fontSize: "40px",
     lineHeight: "46px",
     fontWeight: tokens.fontWeightBold,
-    fontFamily: tokens.fontFamilyMonospace,
     fontVariantNumeric: "tabular-nums",
     color: tokens.colorNeutralForeground1Hover,
   },
@@ -139,7 +113,6 @@ const useStyles = makeStyles({
   bar: {
     flex: 1,
     minHeight: "3px",
-    borderRadius: "1px 1px 0 0",
     backgroundColor: tokens.colorBrandStroke2,
     ":last-child": { backgroundColor: tokens.colorBrandForeground1 },
   },
@@ -212,7 +185,7 @@ export function StatTile(p: {
   value?: number;
   text?: string;
   sub?: string;
-  /** 숫자는 기본이 흰색이다. alert(지금 위험)·warn(기한 임박)일 때만 색을 쓰고, 0이면 다시 흰색 */
+  /** 숫자는 기본이 검정이다. alert(지금 위험)·warn(기한 임박)일 때만 색을 쓰고, 0이면 다시 검정 */
   tone?: "alert" | "warn";
   index: number;
   onClick?: () => void;

@@ -1,4 +1,4 @@
-// 토픽 링크 미리보기 이미지 만들기 (화면과 같은 터미널 디자인: 검은 바탕에 성격 색을 옅게 + 큰 흰 제목). 사이트 빌드 전에 돈다.
+// 토픽 링크 미리보기 이미지 만들기 (화면과 같은 디자인: 기본 테마의 상단 띠 + 성격 색이 번지는 옅은 바탕 + 큰 검은 제목). 사이트 빌드 전에 돈다.
 //   npm run og
 //   npm run og -- site   사이트 기본 이미지(public/og.png)만 다시 그린다. 디자인을 바꿨을 때 한 번 돌려 커밋한다
 // 같은 내용(해시)이면 .og-cache에서 그대로 복사하고 다시 그리지 않는다 (Actions에서는 실행 사이에 캐시로 유지).
@@ -10,7 +10,7 @@ import satori from "satori";
 import sharp from "sharp";
 import type { ReactNode } from "react";
 import type { Topic } from "../../shared/types";
-import { ACCENT, LINE, NATURE_TEXT, SURFACE, natureGradient } from "../../src/components/palette";
+import { DEFAULT_THEME, INK, MUTED, NATURE_TEXT, PAPER, THEMES, natureColors } from "../../src/components/palette";
 import { STRINGS, type Lang } from "../../src/i18n";
 import { ogHash, ogText, type OgText } from "../../src/share/og";
 import { buildTopics } from "../../src/share/topics";
@@ -25,7 +25,9 @@ const FONTS = "node_modules/@fontsource";
  * Plex에 없는 기호(물결표·별표 같은 것)는 맨 뒤의 Pretendard가 받는다. satori는 woff2를 읽지 못해 woff를 쓴다.
  */
 const SANS = { ko: "PL, PX, PK, PJ, F", ja: "PL, PX, PJ, PK, F", en: "PL, PX, PK, PJ, F" };
-const MONO = "M";
+const THEME = THEMES[DEFAULT_THEME];
+/** 세 가지 색이 이어지는 옅은 바탕. satori가 화면의 원형 번짐을 똑같이 그리지 못해 비스듬한 띠로 대신한다 */
+const wash = ([a, b, c]: readonly string[]) => `linear-gradient(125deg, ${a} 0%, ${b} 45%, ${c} 100%)`;
 
 /** 성격 아이콘 (선 그림, 24 기준) */
 function Icon({ nature, size }: { nature: Topic["nature"]; size: number }) {
@@ -154,7 +156,7 @@ export function layoutTitle(lang: Lang, title: string): { size: number; lines: s
   return { size, lines };
 }
 
-/** 창 모양 틀: 위에 사이트 이름 줄, 가운데 내용, 아래에 주소와 커서 */
+/** 틀: 위에 상단 띠, 가운데 내용, 아래에 주소 */
 function Frame({ lang, right, background, children }: { lang: Lang; right?: string; background: string; children: ReactNode }) {
   return (
     <div
@@ -163,9 +165,9 @@ function Frame({ lang, right, background, children }: { lang: Lang; right?: stri
         height: 630,
         display: "flex",
         flexDirection: "column",
-        color: "#fff",
+        color: INK,
         fontFamily: SANS[lang],
-        backgroundColor: SURFACE.panel,
+        backgroundColor: PAPER,
         backgroundImage: background,
       }}
     >
@@ -175,14 +177,24 @@ function Frame({ lang, right, background, children }: { lang: Lang; right?: stri
           alignItems: "center",
           height: 84,
           padding: "0 70px",
-          backgroundColor: SURFACE.panel,
-          borderBottom: `2px solid ${LINE.strong}`,
-          fontFamily: MONO,
-          fontSize: 28,
+          backgroundColor: THEME.header,
+          color: THEME.onHeader,
+          fontSize: 30,
         }}
       >
-        <div style={{ display: "flex", color: ACCENT, fontWeight: 700 }}>&gt; security-glance</div>
-        {right && <div style={{ display: "flex", marginLeft: "auto", color: "#9CA3AF" }}>{right}</div>}
+        <div style={{ display: "flex", alignItems: "center", gap: 14, fontWeight: 700 }}>
+          <svg width={38} height={38} viewBox="0 0 32 32">
+            <path
+              d="M16 4.5 6.5 8v6.6c0 5.9 4 10.6 9.5 12.1 5.5-1.5 9.5-6.2 9.5-12.1V8L16 4.5Z"
+              fill="none"
+              stroke={THEME.onHeader}
+              strokeWidth={2.4}
+              strokeLinejoin="round"
+            />
+          </svg>
+          Security Glance
+        </div>
+        {right && <div style={{ display: "flex", marginLeft: "auto" }}>{right}</div>}
       </div>
       {children}
       <div
@@ -190,13 +202,11 @@ function Frame({ lang, right, background, children }: { lang: Lang; right?: stri
           display: "flex",
           alignItems: "center",
           padding: "0 70px 44px",
-          fontFamily: MONO,
-          fontSize: 24,
-          color: "#9CA3AF",
+          fontSize: 26,
+          color: MUTED,
         }}
       >
         glance.hwaniww.com
-        <div style={{ width: 14, height: 28, marginLeft: 10, backgroundColor: ACCENT }} />
       </div>
     </div>
   );
@@ -205,13 +215,13 @@ function Frame({ lang, right, background, children }: { lang: Lang; right?: stri
 function Card({ x }: { x: OgText }) {
   const title = layoutTitle(x.lang, x.title);
   return (
-    <Frame lang={x.lang} right={x.date} background={natureGradient(x.nature, 125)}>
+    <Frame lang={x.lang} right={x.date} background={wash(natureColors(x.nature, THEME.blend))}>
       <div style={{ display: "flex", alignItems: "center", gap: 22, padding: "44px 70px 0", fontSize: 28 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, fontWeight: 700, color: NATURE_TEXT[x.nature] }}>
           <Icon nature={x.nature} size={32} />
           {x.natureLabel}
         </div>
-        <div style={{ display: "flex", color: "#C9D1D9" }}>{`${x.regions} · ${x.sources}`}</div>
+        <div style={{ display: "flex", color: MUTED }}>{`${x.regions} · ${x.sources}`}</div>
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 70px" }}>
         {title.lines.map((line, i) => (
@@ -239,13 +249,13 @@ function Card({ x }: { x: OgText }) {
 /** 사이트 기본 이미지: 첫 화면 링크와, 아직 이미지를 못 그린 토픽이 쓴다. 누가 볼지 몰라 세 언어를 다 적는다 */
 function SiteCard() {
   return (
-    <Frame lang="ko" background={natureGradient("연구·리포트", 125)}>
+    <Frame lang="ko" background={wash(THEME.mesh)}>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "0 70px" }}>
         <div style={{ display: "flex", fontSize: 62, lineHeight: 1.3, fontWeight: 700 }}>{STRINGS.ko.siteTagline}</div>
-        <div style={{ display: "flex", marginTop: 26, fontSize: 34, color: "#C9D1D9", fontFamily: SANS.ja }}>
+        <div style={{ display: "flex", marginTop: 26, fontSize: 34, color: MUTED, fontFamily: SANS.ja }}>
           {STRINGS.ja.siteTagline}
         </div>
-        <div style={{ display: "flex", marginTop: 12, fontSize: 34, color: "#C9D1D9" }}>{STRINGS.en.siteTagline}</div>
+        <div style={{ display: "flex", marginTop: 12, fontSize: 34, color: MUTED }}>{STRINGS.en.siteTagline}</div>
       </div>
     </Frame>
   );
@@ -266,7 +276,6 @@ async function main() {
     ...(await plex("PX", "ibm-plex-sans", "latin-ext")),
     ...(await plex("PK", "ibm-plex-sans-kr", "korean")),
     ...(await plex("PJ", "ibm-plex-sans-jp", "japanese")),
-    ...(await plex("M", "jetbrains-mono", "latin")),
     {
       name: "F",
       weight: 700 as const,

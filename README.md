@@ -165,7 +165,7 @@ GitHub Pages는 응답 헤더를 정할 수 없어 `astro.config.mjs`의 `securi
 - 오늘의 브리핑은 일본 시간 오전 6시가 지난 뒤 첫 실행에서 만든다.
 - 속보 감시 Worker는 새 기사를 찾으면 30분을 기다리지 않고 몇 분 안에 수집기를 부른다.
 - Worker가 3시간 넘게 부르지 않으면 예약 실행의 `watchdog` 잡이 실패하고 GitHub가 알림 메일을 보낸다 (수집·배포는 그대로 돈다).
-- 피드는 읽히는데 평소보다 훨씬 오래 새 글이 없는 출처는 화면 오른쪽 위 수집 상태 표시등이 노란색이 되고 옆에 '출처 n곳 새 글 없음'이라고 뜬다(좁은 화면은 표시등만). 눌러 보면 어느 출처인지 나온다.
+- 피드는 읽히는데 평소보다 훨씬 오래 새 글이 없는 출처는 화면 오른쪽 위 수집 상태 표시등이 갈색이 되고 옆에 '출처 n곳 새 글 없음'이라고 뜬다(태블릿은 표시등만, 휴대폰은 메뉴 맨 아래). 눌러 보면 어느 출처인지 나온다.
 - main에 push해도 수집과 배포가 바로 돈다.
 
 ## 구조
@@ -184,7 +184,7 @@ public/data/            화면이 읽는 JSON (data 브랜치에서 받음, git 
                         briefings.json(최근 브리핑 30개) · meta.json(마지막 수집 시각, 출처 상태)
                         news.json·topics.json·vulns.json(수집기 내부용 전체본, 사이트엔 안 올림)
 worker/                 속보 감시 Worker (Cloudflare). 1분마다 피드를 보고 새 기사가 있으면 바로, 없어도 30분마다 수집기를 실행시킨다
-visits/                 방문자 수 Worker (Cloudflare). 데스크톱 메뉴 맨 아래 '방문자 · 오늘 · 누적'
+visits/                 방문자 수 Worker (Cloudflare). 데스크톱 화면 맨 아래 '방문자 · 오늘 · 누적'
 .github/workflows/update.yml  수집 → 검사 → data 브랜치에 저장 → 빌드 → GitHub Pages 배포
 scripts/check-i18n.ts   언어 섞임 검사
 scripts/og/, src/share/ 토픽 링크 미리보기 이미지와 공유 페이지 (화면과 같은 색과 글꼴. 디자인을 바꾸면 `src/share/og.ts`의 `OG_VERSION`을 올리고, `npm run og -- site`로 기본 이미지 `public/og.png`를 다시 그려 커밋한다)
@@ -199,9 +199,10 @@ scripts/collect/migrate.ts  저장된 예전 기사를 지금 형식으로 바�
 scripts/collect/facts.ts    모델 없이 하는 요약 점검: 언어마다 다른 숫자 찾기, 잘린 CVE 번호와 「〜したである」 고치기
 scripts/collect/usage.ts    API 사용량 기록. 실행 기록에도 남고, 하루 어림이 2달러를 넘으면 경고. 모델을 바꾸면 여기 단가도 고친다
 scripts/collect/dedupe.ts   출처가 주소를 바꿔 다시 들어온 같은 글 거르기 (제목이나 주소 끝이 같고 게시일이 이틀 안)
-src/components/         화면 (React + Fluent 컴포넌트): AppHeader, AppNav, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
-                        theme.ts(터미널 테마: 늘 어두운 화면, 검정 + 초록 강조 + 경보 빨강, 고정폭 글꼴은 숫자·CVE 번호에만. 모서리·선은 여기서만 바꾼다)
-                        palette.ts(화면과 링크 미리보기 이미지가 같이 쓰는 색)
+src/components/         화면 (React + Fluent 컴포넌트): AppHeader, AppNav, Settings, CollectStatus, BriefingPage, IncidentsPage, TopicsPage, VulnPage, DetailPanel
+                        theme.ts(테마를 Fluent 토큰으로 바꾸기. 글자 크기·모서리·선은 여기서만 바꾼다)
+                        palette.ts(다섯 가지 테마와 위험·성격 색. 화면과 링크 미리보기 이미지가 같이 쓴다. 이미지는 기본 테마)
+                        Settings.tsx(설정: 테마·언어. 브라우저에 sg-theme, sg-lang으로 저장)
                         motion.ts(Fluent 모션 토큰 기반 애니메이션)
 src/i18n.ts             한/日/英 화면 글자와 태그 라벨
 ```

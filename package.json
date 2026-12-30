@@ -22,7 +22,6 @@
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-sans-jp": "^5.3.2",
     "@fontsource/ibm-plex-sans-kr": "^5.3.1",
-    "@fontsource/jetbrains-mono": "^5.3.1",
     "@mozilla/readability": "^0.6.0",
     "astro": "^7.3.8",
     "jsdom": "^29.1.1",

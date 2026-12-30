@@ -1,11 +1,12 @@
 // 속보 띠: 최근 6시간 안에 처음 보도된 사건 헤드라인을 하나씩 돌려 보여준다. 누르면 그 토픽 상세가 열린다.
-// 휴대폰은 헤더 바로 아래 화면 폭 검은 띠(strip), 데스크톱은 브리핑 배너 머리에 붙은 띠(banner).
+// 휴대폰은 헤더 바로 아래 화면 폭 띠(strip), 데스크톱은 브리핑 맨 위 빨간 테두리 상자(banner).
 import { makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Topic } from "../../shared/types";
 import { STRINGS, type Lang } from "../i18n";
 import { relativeTime } from "./format";
 import { useMotion } from "./motion";
+import { ALERT_FILL, ALERT_SOFT } from "./palette";
 import { shortHeadline, titleOf } from "./text";
 
 const HOURS = 6;
@@ -20,91 +21,75 @@ export function breakingTopics(topics: Topic[], now = Date.now()): Topic[] {
     .slice(0, MAX);
 }
 
-
-import { ALERT } from "./palette";
-
 const useStyles = makeStyles({
   bar: {
     display: "flex",
-    alignItems: "center",
-    gap: "12px",
+    alignItems: "stretch",
     width: "100%",
     boxSizing: "border-box",
+    padding: 0,
     border: "none",
     font: "inherit",
     textAlign: "left",
     color: tokens.colorNeutralForeground1,
+    backgroundColor: tokens.colorNeutralBackground1,
     cursor: "pointer",
-    position: "relative",
-    zIndex: 1,
-    ":focus-visible": { outline: `2px solid ${ALERT}`, outlineOffset: "-3px" },
+    ":hover": { backgroundColor: ALERT_SOFT },
+    ":focus-visible": { outline: `3px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-3px" },
   },
-  // 휴대폰: 헤더 아래 화면 폭 전체, 헤드라인 두 줄까지
+  // 휴대폰: 헤더 아래 화면 폭 전체, 헤드라인 두 줄까지. 높이를 고정해서 헤드라인이 바뀔 때 아래 스토리가 밀리지 않는다
   strip: {
-    alignItems: "flex-start",
-    minHeight: "44px",
+    height: "64px",
     margin: "0 -16px",
     width: "calc(100% + 32px)",
-    padding: "9px 16px",
-    backgroundColor: "#120808",
-    borderBottom: "1px solid #4A1A1A",
-    ":hover": { backgroundColor: "#1A0B0B" },
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
   },
-  // 데스크톱: 배너 위쪽을 어둡게 잘라 붙인다 (배너 안쪽 여백만큼 바깥으로)
-  banner: {
-    height: "42px",
-    margin: "-28px -32px 22px",
-    width: "calc(100% + 64px)",
-    padding: "0 32px",
-    backgroundColor: "#120808",
-    borderBottom: "1px solid #4A1A1A",
-    ":hover": { backgroundColor: "#1A0B0B" },
-    "@media (max-width: 640px)": { margin: "-20px -18px 16px", width: "calc(100% + 36px)", padding: "0 18px" },
-  },
+  banner: { margin: "0 0 28px", border: `2px solid ${ALERT_FILL}` },
   label: {
     flexShrink: 0,
-    display: "inline-flex",
+    display: "flex",
     alignItems: "center",
-    gap: "7px",
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: "20px",
+    padding: "0 16px",
+    fontSize: "17px",
     fontWeight: tokens.fontWeightBold,
-    letterSpacing: "0.03em",
-    color: ALERT,
+    color: "#ffffff",
+    backgroundColor: ALERT_FILL,
   },
-  dot: {
-    width: "7px",
-    height: "7px",
-    borderRadius: "50%",
-    backgroundColor: ALERT,
-  },
-  sep: { flexShrink: 0, width: "1px", height: "14px", backgroundColor: "#4A1A1A" },
+  labelStrip: { padding: "0 12px", fontSize: tokens.fontSizeBase300 },
   headline: {
     flex: 1,
     minWidth: 0,
-    fontSize: tokens.fontSizeBase300,
-    lineHeight: "20px",
-    fontWeight: tokens.fontWeightSemibold,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    alignSelf: "center",
+    padding: "10px 18px",
+    fontSize: "18px",
+    lineHeight: "28px",
+    fontWeight: tokens.fontWeightBold,
+    textDecorationLine: "underline",
+    textDecorationThickness: "1px",
+    textUnderlineOffset: "4px",
+    ":hover": { textDecorationThickness: "2px" },
   },
-  headlineTwo: {
-    whiteSpace: "normal",
+  headlineStrip: {
+    margin: "0 14px",
+    padding: 0,
+    fontSize: tokens.fontSizeBase300,
+    lineHeight: "24px",
+    fontWeight: tokens.fontWeightSemibold,
     display: "-webkit-box",
     WebkitLineClamp: 2,
     WebkitBoxOrient: "vertical",
+    overflow: "hidden",
   },
   meta: {
     flexShrink: 0,
+    alignSelf: "center",
     display: "flex",
-    gap: "10px",
-    fontSize: tokens.fontSizeBase200,
-    lineHeight: "20px",
-    color: "#D1A3A3",
+    gap: "12px",
+    paddingRight: "18px",
+    fontSize: tokens.fontSizeBase300,
+    color: tokens.colorNeutralForeground3,
     fontVariantNumeric: "tabular-nums",
   },
-  metaStack: { flexDirection: "column", alignItems: "flex-end", gap: 0, lineHeight: "18px" },
 });
 
 export function BreakingBar(p: { lang: Lang; topics: Topic[]; onOpen: (id: string) => void; variant: "strip" | "banner" }) {
@@ -141,22 +126,21 @@ export function BreakingBar(p: { lang: Lang; topics: Topic[]; onOpen: (id: strin
       onFocus={() => (hold.current = true)}
       onBlur={() => (hold.current = false)}
     >
-      <span className={s.label}>
-        <span className={s.dot} aria-hidden />
-        {t.breaking}
-      </span>
-      {!strip && <span className={s.sep} aria-hidden />}
-      <span key={x.id} className={mergeClasses(s.headline, strip && s.headlineTwo, m.fade)}>
+      <span className={mergeClasses(s.label, strip && s.labelStrip)}>{t.breaking}</span>
+      <span key={x.id} className={mergeClasses(s.headline, strip && s.headlineStrip, m.fade)}>
         {title}
       </span>
-      <span className={mergeClasses(s.meta, strip && s.metaStack)}>
-        <span>{relativeTime(p.lang, x.firstSeen)}</span>
-        {items.length > 1 && (
-          <span>
-            {i + 1}/{items.length}
-          </span>
-        )}
-      </span>
+      {/* 휴대폰은 폭이 좁아 헤드라인만 (시각은 눌러서 여는 상세에 있다) */}
+      {!strip && (
+        <span className={s.meta}>
+          <span>{relativeTime(p.lang, x.firstSeen)}</span>
+          {items.length > 1 && (
+            <span>
+              {i + 1}/{items.length}
+            </span>
+          )}
+        </span>
+      )}
     </button>
   );
 }
