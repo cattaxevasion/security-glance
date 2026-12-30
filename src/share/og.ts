@@ -8,7 +8,7 @@ import { pickScenes, type SceneParts } from "../components/scene";
 import { shortHeadline, titleOf } from "../components/text";
 
 /** 디자인을 바꾸면 올린다 (모든 이미지를 다시 그리게) */
-export const OG_VERSION = 3;
+export const OG_VERSION = 4;
 
 /** 사이트 기본 이미지. 메신저가 주소로 캐시하므로 디자인을 바꾸면 주소도 바뀌게 한다 */
 export const OG_SITE = `og.png?v=${OG_VERSION}`;

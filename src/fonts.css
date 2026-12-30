@@ -1,0 +1,9 @@
+/* 가운뎃점(·)만 Murecho로 그린다. Instrument Sans의 가운뎃점은 폭이 좁아 "NG·MF", "일본·국제"가 붙은 글자처럼 보인다.
+   i18n.ts의 FONT_STACK에서 맨 앞에 둔다. 나머지 글꼴은 App.tsx가 패키지의 CSS를 그대로 부른다. */
+@font-face {
+  font-family: "Glance Dot";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/murecho/files/murecho-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+00B7;
+}

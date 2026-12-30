@@ -88,6 +88,11 @@ const description =
       h3 {
         text-wrap: balance;
       }
+      /* 브라우저 기본(700)은 화면의 다른 굵은 글자보다 두껍다 */
+      b,
+      strong {
+        font-weight: var(--fontWeightBold, 600);
+      }
       html {
         touch-action: manipulation;
       }
@@ -107,7 +112,7 @@ const description =
         display: grid;
         place-items: center;
         color: var(--page-fg);
-        font: 700 20px system-ui, sans-serif;
+        font: 600 20px system-ui, sans-serif;
       }
     </style>
   </head>
