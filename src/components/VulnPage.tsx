@@ -62,7 +62,8 @@ const useStyles = makeStyles({
     ":focus-visible": { outline: `2px solid ${tokens.colorStrokeFocus2}`, outlineOffset: "-2px" },
   },
   mSelected: { backgroundColor: tokens.colorBrandBackground2 },
-  mId: { display: "flex", alignItems: "center", gap: "6px", minWidth: 0, fontWeight: tokens.fontWeightSemibold },
+  // 좁은 휴대폰에서 "Used by ransomware" 표시가 화면 밖으로 나가지 않게 다음 줄로 넘긴다
+  mId: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "2px 6px", minWidth: 0, fontWeight: tokens.fontWeightSemibold },
   mDate: { color: tokens.colorNeutralForeground3, whiteSpace: "nowrap" },
   mWide: { gridColumn: "1 / -1", minWidth: 0 },
   mVendor: { gridColumn: "1 / -1", color: tokens.colorNeutralForeground2 },

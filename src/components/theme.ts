@@ -1,6 +1,7 @@
 // GOV.UK 디자인 시스템을 따른 밝은 화면: 흰 바탕에 큰 글씨, 상자 대신 선으로 구역을 나눈다.
 // Fluent 토큰을 덮어써서 모든 컴포넌트가 같은 색·글자 크기·모서리·선을 쓴다. 색 자체는 palette.ts에서 정한다.
 import { createLightTheme, type BrandVariants, type Theme } from "@fluentui/react-components";
+import { FONT_STACK, type Lang } from "../i18n";
 import { INK, MUTED, PAPER, THEME } from "./palette";
 
 /** 상단 띠 높이. 상세 패널이 이 아래에서 열린다 */
@@ -23,8 +24,9 @@ function brandOf(accent: string): BrandVariants {
   return Object.fromEntries(steps) as unknown as BrandVariants;
 }
 
-export function makeTheme(fontFamilyBase: string): Theme {
+export function makeTheme(lang: Lang): Theme {
   const c = THEME;
+  const fontFamilyBase = FONT_STACK[lang];
   const floating = `0 0 0 1px ${c.line}, 0 8px 28px rgba(11, 12, 12, 0.18)`;
   return {
     ...createLightTheme(brandOf(c.accent)),
@@ -32,6 +34,9 @@ export function makeTheme(fontFamilyBase: string): Theme {
     // 고정폭 글꼴은 쓰지 않는다. 숫자 자리 맞춤은 각 칸의 tabular-nums가 한다
     fontFamilyMonospace: fontFamilyBase,
     fontFamilyNumeric: fontFamilyBase,
+    // 굵기: Fluent 기본(600·700)은 한글과 한자가 뭉쳐 두꺼워 보여서 한 단계씩 낮춘다. 일본어 글꼴은 500 다음이 700이라 500까지만
+    fontWeightSemibold: 500,
+    fontWeightBold: lang === "ja" ? 500 : 600,
     // 글자: Fluent 기본(본문 14px)보다 한 단계 크게
     fontSizeBase100: "13px",
     fontSizeBase200: "15px",

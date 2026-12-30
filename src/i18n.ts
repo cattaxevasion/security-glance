@@ -741,12 +741,13 @@ export function tagLabel(lang: Lang, value: string): string {
 
 export const LOCALE: Record<Lang, string> = { ko: "ko-KR", ja: "ja-JP", en: "en-US" };
 
-// 본문 글꼴은 IBM Plex Sans (라틴 글자는 기본판, 한글 KR · 일본어 JP. 필요한 글자 조각만 내려받는다).
-// 한국어 화면에도 일본어 원문이 괄호로 섞이므로 서로를 대체 글꼴로 둔다.
+// 한국어는 SUIT, 일본어는 Zen Kaku Gothic New, 영어는 SUIT의 로마자만 뽑은 Glance Latin.
+// Figtree는 SUIT에 없는 é·ō 같은 글자를 받는다. 한국어 화면에는 일본어 원문이 괄호로 섞이므로 Zen을 대체 글꼴로 둔다.
+// 일본어·영어 화면에는 한글이 언어 메뉴에만 나오므로, 큰 SUIT 파일 대신 기기의 글꼴로 그린다.
 export const FONT_STACK: Record<Lang, string> = {
-  en: `"IBM Plex Sans", "IBM Plex Sans KR", "IBM Plex Sans JP", "Segoe UI", -apple-system, system-ui, sans-serif`,
-  ko: `"IBM Plex Sans", "IBM Plex Sans KR", "IBM Plex Sans JP", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif`,
-  ja: `"IBM Plex Sans", "IBM Plex Sans JP", "IBM Plex Sans KR", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif`,
+  en: `"Glance Latin", "Figtree Variable", "Zen Kaku Gothic New", "Segoe UI", -apple-system, system-ui, sans-serif`,
+  ko: `"SUIT Variable", "Figtree Variable", "Zen Kaku Gothic New", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif`,
+  ja: `"Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif`,
 };
 
 export function detectLang(): Lang {

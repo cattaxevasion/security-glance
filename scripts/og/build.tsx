@@ -23,10 +23,10 @@ const CACHE = ".og-cache";
 const MAX_DRAW = Number(process.env.OG_MAX_DRAW ?? 150);
 const FONTS = "node_modules/@fontsource";
 /**
- * 화면과 같은 글꼴. 앞에서부터 글자가 있는 글꼴로 그린다: 라틴 → 화면 언어 → 다른 언어.
- * Plex에 없는 기호(물결표·별표 같은 것)는 맨 뒤의 Pretendard가 받는다. satori는 woff2를 읽지 못해 woff를 쓴다.
+ * 화면과 같은 글꼴 (한국어·영어 SUIT, 일본어 Zen Kaku Gothic New). 앞에서부터 글자가 있는 글꼴로 그린다.
+ * 둘에 없는 기호(물결표·별표 같은 것)는 맨 뒤의 Pretendard가 받는다. satori는 woff2를 읽지 못해 woff를 쓴다.
  */
-const SANS = { ko: "PL, PX, PK, PJ, F", ja: "PL, PX, PJ, PK, F", en: "PL, PX, PK, PJ, F" };
+const SANS = { ko: "S, ZL, ZX, Z, F", ja: "ZL, ZX, Z, S, F", en: "S, ZL, ZX, Z, F" };
 /** 그림 배율과 바닥 띠 높이 */
 const ART_SCALE = 1.02;
 const FLOOR = Math.round(SCENE.floor * ART_SCALE);
@@ -100,7 +100,7 @@ function Icon({ nature, size }: { nature: Topic["nature"]; size: number }) {
 
 // ── 제목 줄 나누기 ──
 // satori는 한국어를 숫자와 한글 사이(1,118|만)에서 끊고, 일본어는 줄바꿈 허용 문자를 무시해서 직접 줄을 나눈다.
-// 글자 폭은 IBM Plex Sans 굵은 글씨를 잰 평균으로 어림잡고, 넘칠 때를 대비해 3% 여유를 둔다.
+// 글자 폭은 SUIT 600을 잰 평균으로 어림잡고, 넘칠 때를 대비해 3% 여유를 둔다.
 const HIRAGANA = new RegExp(`^[${String.fromCharCode(0x3041)}-${String.fromCharCode(0x309f)}]+$`);
 const CLOSING = new RegExp(`^[${String.fromCharCode(0x3001, 0x3002, 0x30fb, 0x300d, 0x300f, 0xff09)}),.]+$`);
 const jaWords = new Intl.Segmenter("ja", { granularity: "word" });
@@ -109,10 +109,10 @@ const TITLE_WIDTH = 1060 * 0.97;
 
 /** 글자 하나의 폭 (em) */
 function charWidth(ch: string): number {
-  if (/\p{Script=Hangul}/u.test(ch)) return 0.9;
+  if (/\p{Script=Hangul}/u.test(ch)) return 0.88;
   if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(ch) || ch.charCodeAt(0) >= 0x2014) return 1;
   if (ch === " ") return 0.24;
-  if (/[A-Z]/.test(ch)) return 0.68;
+  if (/[A-Z]/.test(ch)) return 0.7;
   if (/[0-9]/.test(ch)) return 0.6;
   if (/[a-z]/.test(ch)) return 0.53;
   return 0.38;
@@ -277,23 +277,30 @@ function SiteCard() {
 
 async function main() {
   const started = Date.now();
-  const plex = async (name: string, pkg: string, subset: string) =>
+  // 굵은 글자는 화면의 제목과 같은 굵기로: SUIT 600, Zen 500 (700이라고 이름만 붙인다)
+  const suit = async (weight: 400 | 700, file: string) => ({
+    name: "S",
+    weight,
+    data: await readFile(`node_modules/@sun-typeface/suit/fonts/static/otf/SUIT-${file}.otf`),
+  });
+  const zen = async (name: string, subset: string) =>
     Promise.all(
       ([400, 700] as const).map(async (weight) => ({
         name,
         weight,
-        data: await readFile(join(FONTS, pkg, "files", `${pkg}-${subset}-${weight}-normal.woff`)),
+        data: await readFile(join(FONTS, "zen-kaku-gothic-new/files", `zen-kaku-gothic-new-${subset}-${weight === 700 ? 500 : 400}-normal.woff`)),
       })),
     );
   const fonts = [
-    ...(await plex("PL", "ibm-plex-sans", "latin")),
-    ...(await plex("PX", "ibm-plex-sans", "latin-ext")),
-    ...(await plex("PK", "ibm-plex-sans-kr", "korean")),
-    ...(await plex("PJ", "ibm-plex-sans-jp", "japanese")),
+    await suit(400, "Regular"),
+    await suit(700, "SemiBold"),
+    ...(await zen("ZL", "latin")),
+    ...(await zen("ZX", "latin-ext")),
+    ...(await zen("Z", "japanese")),
     {
       name: "F",
       weight: 700 as const,
-      data: await readFile("node_modules/pretendard-jp/dist/public/static/PretendardJP-Bold.otf"),
+      data: await readFile("node_modules/pretendard-jp/dist/public/static/PretendardJP-SemiBold.otf"),
     },
   ];
   const draw = async (card: ReactNode) => {
